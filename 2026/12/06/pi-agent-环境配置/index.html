@@ -1,0 +1,494 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  
+  <title>pi agent 环境配置 | Schwarzeni&#39;s blog</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+  <meta name="description" content="前言前一段时间在 YouTube 上刷到过好多推荐 pi agent 相关的视频，正巧最近发现厂内有了官方的 pi 套壳的 cli agent dupi，再加上 11.30 开始厂内 oneapi claude 系模型因为某些同学的蒸馏操作基本都挂了，所以就尝试将 coding agent 工具从 claude code + claude 切到 pi + gpt 。pi 相较于 claude co">
+<meta name="keywords" content="技术,aicoding,pi">
+<meta property="og:type" content="article">
+<meta property="og:title" content="pi agent 环境配置">
+<meta property="og:url" content="http://blog.schwarzeni.com/2026/12/06/pi-agent-环境配置/index.html">
+<meta property="og:site_name" content="Schwarzeni&#39;s blog">
+<meta property="og:description" content="前言前一段时间在 YouTube 上刷到过好多推荐 pi agent 相关的视频，正巧最近发现厂内有了官方的 pi 套壳的 cli agent dupi，再加上 11.30 开始厂内 oneapi claude 系模型因为某些同学的蒸馏操作基本都挂了，所以就尝试将 coding agent 工具从 claude code + claude 切到 pi + gpt 。pi 相较于 claude co">
+<meta property="og:locale" content="default">
+<meta property="og:image" content="http://blog.schwarzeni.com/2026/12/06/pi-agent-环境配置/main-01-6bdc65de.png">
+<meta property="og:image" content="http://blog.schwarzeni.com/2026/12/06/pi-agent-环境配置/main-02-c502ff00.png">
+<meta property="og:image" content="http://blog.schwarzeni.com/2026/12/06/pi-agent-环境配置/main-03-f2a1ea52.png">
+<meta property="og:image" content="http://blog.schwarzeni.com/2026/12/06/pi-agent-环境配置/main-04-58bdba16.png">
+<meta property="og:image" content="http://blog.schwarzeni.com/2026/12/06/pi-agent-环境配置/main-05-aedb6b25.png">
+<meta property="og:image" content="http://blog.schwarzeni.com/2026/12/06/pi-agent-环境配置/main-06-99e03c17.png">
+<meta property="og:image" content="http://blog.schwarzeni.com/2026/12/06/pi-agent-环境配置/main-07-0628d265.png">
+<meta property="og:image" content="http://blog.schwarzeni.com/2026/12/06/pi-agent-环境配置/main-08-bcd9783f.png">
+<meta property="og:image" content="http://blog.schwarzeni.com/2026/12/06/pi-agent-环境配置/main-09-3496e286.png">
+<meta property="og:image" content="http://blog.schwarzeni.com/2026/12/06/pi-agent-环境配置/main-10-1cb067c7.png">
+<meta property="og:image" content="http://blog.schwarzeni.com/2026/12/06/pi-agent-环境配置/main-11-3540cc58.png">
+<meta property="og:image" content="http://blog.schwarzeni.com/2026/12/06/pi-agent-环境配置/main-12-9016d5d6.png">
+<meta property="og:image" content="http://blog.schwarzeni.com/2026/12/06/pi-agent-环境配置/main-13-024d15b6.png">
+<meta property="og:image" content="http://blog.schwarzeni.com/2026/12/06/pi-agent-环境配置/main-14-20cf24e8.png">
+<meta property="og:image" content="http://blog.schwarzeni.com/2026/12/06/pi-agent-环境配置/main-15-9f122019.png">
+<meta property="og:image" content="http://blog.schwarzeni.com/2026/12/06/pi-agent-环境配置/main-16-1eb3c036.png">
+<meta property="og:image" content="http://blog.schwarzeni.com/2026/12/06/pi-agent-环境配置/main-17-71712af3.png">
+<meta property="og:image" content="http://blog.schwarzeni.com/2026/12/06/pi-agent-环境配置/main-18-7965c4db.png">
+<meta property="og:image" content="http://blog.schwarzeni.com/2026/12/06/pi-agent-环境配置/main-19-2e6a7a64.png">
+<meta property="og:updated_time" content="2026-12-06T15:42:06.489Z">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="pi agent 环境配置">
+<meta name="twitter:description" content="前言前一段时间在 YouTube 上刷到过好多推荐 pi agent 相关的视频，正巧最近发现厂内有了官方的 pi 套壳的 cli agent dupi，再加上 11.30 开始厂内 oneapi claude 系模型因为某些同学的蒸馏操作基本都挂了，所以就尝试将 coding agent 工具从 claude code + claude 切到 pi + gpt 。pi 相较于 claude co">
+<meta name="twitter:image" content="http://blog.schwarzeni.com/2026/12/06/pi-agent-环境配置/main-01-6bdc65de.png">
+  
+    <link rel="alternate" href="/atom.xml" title="Schwarzeni&#39;s blog" type="application/atom+xml">
+  
+  
+    <link rel="icon" href="/images/favicon.ico">
+  
+  
+    <link href="//fonts.googleapis.com/css?family=Source+Code+Pro" rel="stylesheet" type="text/css">
+  
+  <link rel="stylesheet" href="/css/style.css">
+  <!-- <link rel="stylesheet" href="/plugin/bganimation/bg.css"> -->
+  
+
+  <link rel="stylesheet" href="/third-party/powerful-sidebar-util/powerful-sidebar-util.css">
+
+  <!-- add plugin for gittalk -->
+  <link rel="stylesheet" href="/third-party/gittalk/gittalk.css" type="text/css">
+</head>
+
+<body>
+	<style>
+		.main-folder {
+			width: 100%;
+			height: 100%;
+			position: absolute;
+			background-image: url("/blog/images/folder-pic.jpg") ;
+			background-size: 100%;
+			z-index: 100;
+	
+		}
+	</style>
+			<!--<div id="container" style="display: none"> -->
+		<!--	<div class="main-folder" id="main_folder"> -->
+		<!--	</div> -->
+	<div id="container">
+    <div id="wrap" style="min-height:100%">
+			<div class="outer">
+        <div class="widget-wrap mobile-header">
+  <h3 class="widget-title"></h3>
+  <div class="widget">
+    <img class="avatar" src="/images/avatar.png">
+    <h2 class="author">Schwarzeni</h2>
+    <h3 class="description"></h3>
+    <div class="count-box">
+      <a href="/archives"><div><strong>230</strong><br>文章</div></a>
+      <a href="/categories"><div><strong>7</strong><br>分类</div></a>
+      <a href="/tags"><div><strong>77</strong><br>标签</div></a>
+    </div>
+    <ul class="blog-link">
+     
+          <a href="/" title="Home">
+            <li>主页</li>
+          </a>
+        
+          <a href="/archives" title="Archives">
+            <li>归档</li>
+          </a>
+        
+          <a href="/categories" title="Categories">
+            <li>分类</li>
+          </a>
+        
+          <a href="/tags" title="Tags">
+            <li>标签</li>
+          </a>
+        
+          <a href="/plans" title="足迹">
+            <li>足迹</li>
+          </a>
+        
+          <a href="/about" title="About">
+            <li>关于</li>
+          </a>
+        
+          <a href="/works/leetcode-binarytree-edit/" title="LC 二叉树">
+            <li>LC 二叉树</li>
+          </a>
+        
+    </ul>
+  </div>
+</div>
+
+        <section id="main"><article id="post-pi-agent-环境配置" class="wow slideInRight article article-type-post" itemscope itemprop="blogPost">
+  <div class="article-meta">
+    <a href="/2026/12/06/pi-agent-环境配置/" class="article-date">
+  <time class="post-time" datetime="2026-12-06T15:40:44.000Z" itemprop="datePublished">
+    <span class="post-month">12月</span><br/>
+    <span class="post-day">06</span>
+  </time>
+</a>
+
+  </div>
+  <div class="article-inner">
+    
+    
+      <header class="article-header">
+        
+  
+    <h1 class="article-title" itemprop="name">
+      pi agent 环境配置
+    </h1>
+  
+
+        <div>
+          
+  <div class="article-category">
+    <a class="article-category-link" href="/categories/技术/">技术</a>
+  </div>
+
+          
+              
+
+          
+        </div>
+      </header>
+    
+    <div class="article-entry" itemprop="articleBody">
+      
+        <h2 id="前言"><a href="#前言" class="headerlink" title="前言"></a>前言</h2><p>前一段时间在 YouTube 上刷到过好多推荐 pi agent 相关的视频，正巧最近发现厂内有了官方的 pi 套壳的 cli agent dupi，再加上 11.30 开始厂内 oneapi claude 系模型因为某些同学的蒸馏操作基本都挂了，所以就尝试将 coding agent 工具从 claude code + claude 切到 pi + gpt 。pi 相较于 claude code 比较简陋，虽然基础工具都有（只有下图里的四个），但想用的顺手，还得挂一些插件才行（有点 10 年前用 vundle 给 vim 安插件的感觉了 ）</p>
+<a id="more"></a>
+<p><img src="main-01-6bdc65de.png" alt=""></p>
+<p>我基于我对于 coding agent 的了解，以及之前 claude code 的使用经验，将一个 coding agent 必须的相关能力对着 pi 的文档过了一遍，有缺失的话，大概率社区已经开发了相应的插件了，可以直接安装，或者也可以让 pi 自己开发一个。对于 pi 的基础使用，官方文档里介绍的比较全，这里不再赘述了。</p>
+<h2 id="上下文管理"><a href="#上下文管理" class="headerlink" title="上下文管理"></a>上下文管理</h2><h3 id="memory"><a href="#memory" class="headerlink" title="memory"></a>memory</h3><p>一个好用的 coding agent ，需要有 project 粒度的记忆以及全局粒度的记忆。这块 pi 原生是不支持的，我安装了一个插件 <code>pi-hermes-memory</code> （<a href="https://www.npmjs.com/package/pi-hermes-memory" target="_blank" rel="noopener">https://www.npmjs.com/package/pi-hermes-memory</a> ），一周用下来，感觉整体还行。不过这个插件依赖 <code>better-sqlite3</code>，在远程 Linux 开发机上安装遇到了一些问题，让 pi 自己修了一下。</p>
+<figure class="highlight plain"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line">pi install npm:pi-hermes-memory</span><br></pre></td></tr></table></figure>
+<p>在和 agent 进行交互的时候，会自动调取和写入记忆，感觉还是挺好用的。一个项目的记忆的效果如下：</p>
+<p><img src="main-02-c502ff00.png" alt=""></p>
+<p><img src="main-03-f2a1ea52.png" alt=""></p>
+<p>另外还有一个插件 <code>pi-memory</code>也实现了类似的功能，只不过它依赖 <code>npm install -g @tobilu/qmd</code> 以实现语义检索，但无奈开发机环境的 glibc 的版本太老，安装不了 …</p>
+<h3 id="rollback"><a href="#rollback" class="headerlink" title="rollback"></a>rollback</h3><p>使用 claude code 的时候，可以直接使用 <code>/rewind</code>对上下文和代码进行回滚，pi 原生的命令 <code>/tree</code>仅能回滚上下文，没法回滚代码的变更。社区里有相关的插件支持了这个功能，比如 <code>pi-rewind</code>，但是由于我不太常用到代码回滚（一般用 git 管理），就暂时没有安装。<code>/tree</code>的命令效果如下，可以自行设置需要跳转的节点</p>
+<p><img src="main-04-58bdba16.png" alt=""></p>
+<h3 id="compact"><a href="#compact" class="headerlink" title="compact"></a>compact</h3><p>pi 原生就有 compact 机制。社区里也有类似的插件，估计是做了啥优化，这块暂时还没有研究，目前用的是原生的功能。</p>
+<h3 id="context-可视化"><a href="#context-可视化" class="headerlink" title="context 可视化"></a>context 可视化</h3><p>可以安装插件 <code>pi-context-view</code>（<a href="https://github.com/dimk90/pi-context-view" target="_blank" rel="noopener">https://github.com/dimk90/pi-context-view</a>）来查看当年上下文中的详细信息，这个插件按照不同的类型进行了归类，效果如下：</p>
+<p><img src="main-05-aedb6b25.png" alt=""></p>
+<p><img src="main-06-99e03c17.png" alt=""></p>
+<figure class="highlight plain"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line">pi install npm:pi-context-view</span><br></pre></td></tr></table></figure>
+<h3 id="历史会话"><a href="#历史会话" class="headerlink" title="历史会话"></a>历史会话</h3><p>在 claude code 中，当新开一个会话时，如果按 向上 的箭头，就可以使用历史的会话，这个和 bash 中的使用直觉是一致的，但是 pi 不支持。这块我没有啥特殊需求，也就没安装额外的插件，比如 <code>pi-input-history</code>（<a href="https://github.com/ouzhenkun/pi-input-history" target="_blank" rel="noopener">https://github.com/ouzhenkun/pi-input-history</a>）。一些常用的 prompt 目前都配置为 slash command 来调用，效果和配置方式如下：</p>
+<p><img src="main-07-0628d265.png" alt=""></p>
+<p><img src="main-08-bcd9783f.png" alt=""></p>
+<h3 id="session"><a href="#session" class="headerlink" title="session"></a>session</h3><p>和 claude code 类似，pi 原先支持保存之前的 session 历史，在退出的时候，会输出退出会话的 session id ，执行 <code>pi --resume</code>也可以查询当前目录下的历史 session 信息，这块不需要额外安装插件：</p>
+<p><img src="main-09-3496e286.png" alt=""></p>
+<h3 id="最大上下文"><a href="#最大上下文" class="headerlink" title="最大上下文"></a>最大上下文</h3><p>当前 pi 默认的最大上下文是 1M ，这个显然是有点大的，可以直接让 pi 基于相关模型的名称，去对应的官网查询推荐的最大上下文，并进行配置：</p>
+<p><img src="main-10-1cb067c7.png" alt=""></p>
+<p><img src="main-11-3540cc58.png" alt=""></p>
+<p>我的配置如下：</p>
+<p><img src="main-12-9016d5d6.png" alt=""></p>
+<figure class="highlight plain"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br></pre></td><td class="code"><pre><span class="line">$ cat ~/.pi/agent/models.json</span><br><span class="line">&#123;</span><br><span class="line">  &quot;providers&quot;: &#123;</span><br><span class="line">    &quot;baidu-oneapi&quot;: &#123;</span><br><span class="line">      &quot;modelOverrides&quot;: &#123;</span><br><span class="line">        &quot;gpt-6.1-sol-满血版&quot;: &#123;</span><br><span class="line">          &quot;contextWindow&quot;: 250000</span><br><span class="line">        &#125;,</span><br><span class="line">        &quot;Opus 5.5&quot;: &#123;</span><br><span class="line">          &quot;contextWindow&quot;: 200000</span><br><span class="line">        &#125;,</span><br><span class="line">        &quot;GLM-5.4&quot;: &#123;</span><br><span class="line">          &quot;contextWindow&quot;: 200000</span><br><span class="line">        &#125;,</span><br><span class="line">        &quot;GLM-5.3-Flash&quot;: &#123;</span><br><span class="line">          &quot;contextWindow&quot;: 200000</span><br><span class="line">        &#125;</span><br><span class="line">      &#125;</span><br><span class="line">    &#125;</span><br><span class="line">  &#125;</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+<h3 id="其它"><a href="#其它" class="headerlink" title="其它"></a>其它</h3><p>关于 context 管理，在 <a href="https://awesome-pi.site/extensions/" target="_blank" rel="noopener">https://awesome-pi.site/extensions/</a> 里发现了一些挺有意思的插件，后面有空再研究一下，比如</p>
+<ul>
+<li><p>billion-context ：<a href="https://www.npmjs.com/package/billion-context" target="_blank" rel="noopener">https://www.npmjs.com/package/billion-context</a></p>
+</li>
+<li><p>pi-mcp-adapter： <a href="https://www.npmjs.com/package/pi-mcp-adapter" target="_blank" rel="noopener">https://www.npmjs.com/package/pi-mcp-adapter</a></p>
+</li>
+</ul>
+<h2 id="能力增强"><a href="#能力增强" class="headerlink" title="能力增强"></a>能力增强</h2><h3 id="skills"><a href="#skills" class="headerlink" title="skills"></a>skills</h3><p>项目级别的 skills ，需要将 <code>.claude/skills</code> link 到 <code>.pi/skills</code> 上。有些项目图省事，直接 link 了上级目录</p>
+<p><img src="main-13-024d15b6.png" alt=""></p>
+<h3 id="mcp"><a href="#mcp" class="headerlink" title="mcp"></a>mcp</h3><p>把 mcp 的配置信息贴给 pi ，让他帮你安装就可以了，一个配置样例:~/.pi/agent/mcp.json</p>
+<figure class="highlight json"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br></pre></td><td class="code"><pre><span class="line">&#123;</span><br><span class="line">  <span class="attr">"mcpServers"</span>: &#123;</span><br><span class="line">    <span class="attr">"browser-harness"</span>: &#123;</span><br><span class="line">      <span class="attr">"url"</span>: <span class="string">"http://xxxx:8451/mcp"</span>,</span><br><span class="line">      <span class="attr">"headers"</span>: &#123;</span><br><span class="line">        <span class="attr">"Authorization"</span>: <span class="string">"Bearer $&#123;BROWSER_HARNESS_TOKEN&#125;"</span></span><br><span class="line">      &#125;</span><br><span class="line">    &#125;</span><br><span class="line">  &#125;</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+<p>这里再额外提一嘴这个 brower-harness 的 mcp ，这个是让 agent 有操作浏览器的能力的。我平时没事也会写写 web 工具，之前让 agent 调试浏览器非常费劲，因为和后端代码开发不同，agent 看不到浏览器 console 的报错，也看不到页面的效果，所以每次效果不符合预期的时候，就得人工贴报错信息或者截图发给 agent ，效率低下。</p>
+<p>后面了解到了一些让 agent 操作浏览器的开源项目，比较好用的就是 browser-harness ，但有一个问题是，整个调用链路都只能在本地进行，但我的开发环境是在远程的 Linux 开发机上，并且公司的防火墙机制不允许本地 mac 上起的 server 被外部访问（也即只能127.0.0.1），于是我就想了个办法，先建一个 TCP 隧道，然后后续所有 mcp 的访问均走这个隧道，类似于如下的流程，其中为了保证安全，连接 proxy server 是需要 token 的，且这个 TCP 隧道只有在使用的时候才会建立，常态下是关闭的。</p>
+<figure class="highlight plain"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><span class="line">建立连接：linux 开发机 [ proxy server ] &lt;-- [ proxy client ] 本地 mac</span><br><span class="line">处理请求：linux 开发机 [ agent --&gt;  proxy server ] --&gt; [ proxy client --&gt; mcp server --&gt; 浏览器 ] 本地 mac</span><br></pre></td></tr></table></figure>
+<p>在走通整个后，让 agent 开发 web 页面的效率大大提升，基本只需要提需求，agent 改完代码后就会自动去看页面，然后基于页面的具体展示情况对代码进行调整，全程无需人工介入。除了代码开发外，还可以让 agent 自动化地对页面进行批量的访问和操作，并且由于 agent 操作的浏览器就是我自己使用的，所以很多的鉴权都不需要考虑。你甚至可以让 agent 代替你去参考公司强制要求参加的一些无用的政治性考试（这些都是在 Web 页面上进行的）。</p>
+<h3 id="subagent"><a href="#subagent" class="headerlink" title="subagent"></a>subagent</h3><p>我用的是社区一个星最多的插件 <code>pi-subagents</code>（<a href="https://github.com/nicobailon/pi-subagents" target="_blank" rel="noopener">https://github.com/nicobailon/pi-subagents</a> ），不过厂内封装的 pi 有些依赖的问题，会导致 subagent 启动失败以及找不到对应的模型，这个也是让 pi 自己修了一下</p>
+<figure class="highlight plain"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line">pi install npm:pi-subagents</span><br></pre></td></tr></table></figure>
+<p><img src="main-14-20cf24e8.png" alt=""></p>
+<h3 id="通知机制"><a href="#通知机制" class="headerlink" title="通知机制"></a>通知机制</h3><p>由于我一般是在远程开发机上运行的 coding agent ，默认情况下缺少通知机制，也就是 agent 干完活后，推一条桌面提示信息。之前在使用 claude code 的时候，是基于 vscode 的一个通知插件做的，大致的流程是，在 claude code 指定的 hook （比如权限申请 / 任务执行完毕等阶段）上挂可以调用插件的 bin ，由 hook 来触发 vscode 的通知插件，将消息传到本地环境，最终触发桌面提示。这块的流程已经走通了，再加上 pi 也有类似的 hook 机制，就让 pi 自己参考 claude code 的配置自己做了迁移。</p>
+<h2 id="plan-模式"><a href="#plan-模式" class="headerlink" title="plan 模式"></a>plan 模式</h2><p>这块我暂时没安装插件，当前是直接在 prompt 里说 <code>制定计划，不要对代码做变更，有不明确的跟我交流</code> </p>
+<h2 id="TUI"><a href="#TUI" class="headerlink" title="TUI"></a>TUI</h2><h3 id="statusline"><a href="#statusline" class="headerlink" title="statusline"></a>statusline</h3><p>原先使用 claude code 的时候，statusline 就是写脚本自定义的，在迁 pi 的时候，也是让 pi 自己参考原先 claude code 的 statusline 脚本做了迁移，效果如下：</p>
+<p><img src="main-15-9f122019.png" alt=""></p>
+<p>有额外的需求也可以直接提给 pi ，让它自己改</p>
+<h3 id="对接-herdr"><a href="#对接-herdr" class="headerlink" title="对接 herdr"></a>对接 herdr</h3><p>herdr 可以自动识别 pi ，无需额外的配置：</p>
+<p><img src="main-16-1eb3c036.png" alt=""></p>
+<h2 id="其它-1"><a href="#其它-1" class="headerlink" title="其它"></a>其它</h2><h3 id="配置修改"><a href="#配置修改" class="headerlink" title="配置修改"></a>配置修改</h3><p>厂内的模型代理不太稳定，提升重试次数：</p>
+<figure class="highlight plain"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br></pre></td><td class="code"><pre><span class="line">&quot;retry&quot;: &#123;</span><br><span class="line">    &quot;maxRetries&quot;: 20</span><br><span class="line">  &#125;</span><br></pre></td></tr></table></figure>
+<h3 id="自迭代"><a href="#自迭代" class="headerlink" title="自迭代"></a>自迭代</h3><p>当 pi 的有些功能不符合预期，或者执行有问题的时候，你可以直接给 pi 提需求，pi 的安装包里有相关的文档，且它是由脚本语言运行的，所以它会基于文档，对自己的代码进行修改，或者写一些插件，或者改一些配置，来实现你给它提的需求。可以使用上面提到的 <code>pi-context-view</code>插件查看系统提示词：</p>
+<p><img src="main-17-71712af3.png" alt=""></p>
+<p>我真的觉得那些大型应用都应该内置一个改配置的 agent ，用户直接提需求，由 agent 去改具体的配置内容，而不是让用户去网上搜文档，然后人工去应用的设置窗口，跳转多个层级找修改配置的入口进行修改（比如 Intellij IDEA），或者人工修改本地的文本配置文件（比如 vscode）</p>
+<h2 id="相关资源"><a href="#相关资源" class="headerlink" title="相关资源"></a>相关资源</h2><ul>
+<li><p>pi 官网文档： <a href="https://docs.pi.dev/latest" target="_blank" rel="noopener">https://docs.pi.dev/latest</a></p>
+</li>
+<li><p>插件信息1：<a href="https://awesome-pi.site/extensions/" target="_blank" rel="noopener">https://awesome-pi.site/extensions/</a></p>
+</li>
+<li><p>插件信息2：<a href="https://pi.dev/packages" target="_blank" rel="noopener">https://pi.dev/packages</a></p>
+</li>
+</ul>
+<h2 id="总结"><a href="#总结" class="headerlink" title="总结"></a>总结</h2><p>我是在 12.1 花了一些时间对 pi 进行了配置，之后的一周（到现在 12.5）基本都是在用 pi 来进行开发，整体用下来体感还是不错的，有数据为证 ~ hhh </p>
+<p><img src="main-18-7965c4db.png" alt=""></p>
+<p>另外在配置插件的过程前，重新思考了一下一个好用的 coding agent 应该具备哪些基础能力，大概列了一个大纲后，然后让 agent 协助分析 + 查资料，也是一个挺有意思的体验，下面是一个原始草稿的部分截图：</p>
+<p><img src="main-19-2e6a7a64.png" alt=""></p>
+
+      
+    </div>
+    <footer class="article-footer">
+      <a data-url="http://blog.schwarzeni.com/2026/12/06/pi-agent-环境配置/" data-id="cmxc0fxo1006v28sv1l15jf7t" class="article-share-link">Share</a>
+      
+      
+  <ul class="article-tag-list"><li class="article-tag-list-item"><a class="article-tag-list-link" href="/tags/aicoding/">aicoding</a></li><li class="article-tag-list-item"><a class="article-tag-list-link" href="/tags/pi/">pi</a></li><li class="article-tag-list-item"><a class="article-tag-list-link" href="/tags/技术/">技术</a></li></ul>
+
+    </footer>
+  </div>
+  
+    
+<nav id="article-nav">
+  
+  
+    <a href="/2026/11/10/繁历-2026-版/" id="article-nav-older" class="article-nav-link-wrap">
+      <strong class="article-nav-caption">Older</strong>
+      <div class="article-nav-title">繁历 - 2026 版</div>
+    </a>
+  
+</nav>
+
+  
+  
+    
+    <script src="/third-party/gittalk/gittalk.min.js"></script>
+    <script src="/third-party/gittalk/md5.min.js"></script>
+    <div id="gitalk-container"></div>
+    <script>
+    var gitalk = new Gitalk({
+      clientID: '18bc624fc12c1f06fdd3',
+      clientSecret: '3f7d7806ef813726f3f930b554f3ed5a12af9a25',
+      repo: 'schwarzeni.comment.github.io',
+      owner: 'schwarzeni',
+      admin: ['schwarzeni'],
+      id: md5(location.pathname),      // Ensure uniqueness and length less than 50
+      distractionFreeMode: false  // Facebook-like distraction free mode
+    })
+
+    gitalk.render('gitalk-container')
+    </script>
+    
+</article>
+
+
+</section>
+        
+          <aside id="sidebar">
+  
+    <div class="widget-wrap">
+  <h3 class="widget-title"></h3>
+  <div class="widget">
+    <h1 class="blog-title">Schwarzeni&#39;s blog</h1>
+    <h2 class="blog-subtitle">Welcome to my secret garden</h2>
+    <ul class="blog-link">
+     
+          <a href="/" title="Home">
+            <li>主页</li>
+          </a>
+        
+          <a href="/archives" title="Archives">
+            <li>归档</li>
+          </a>
+        
+          <a href="/categories" title="Categories">
+            <li>分类</li>
+          </a>
+        
+          <a href="/tags" title="Tags">
+            <li>标签</li>
+          </a>
+        
+          <a href="/plans" title="足迹">
+            <li>足迹</li>
+          </a>
+        
+          <a href="/about" title="About">
+            <li>关于</li>
+          </a>
+        
+          <a href="/works/leetcode-binarytree-edit/" title="LC 二叉树">
+            <li>LC 二叉树</li>
+          </a>
+        
+    </ul>
+  </div>
+</div>
+
+  
+    <div class="widget-wrap">
+  <h3 class="widget-title"></h3>
+  <div class="widget">
+    <img class="avatar" src="/images/avatar.png">
+    <h2 class="author">Schwarzeni</h2>
+    <h3 class="description"></h3>
+    <div class="count-box">
+      <a href="/archives"><div><strong>230</strong><br>文章</div></a>
+      <a href="/categories"><div><strong>7</strong><br>分类</div></a>
+      <a href="/tags"><div><strong>77</strong><br>标签</div></a>
+    </div>
+
+
+
+    <div class="social-link">
+      
+        <a class="hvr-bounce-in" href="http://github.com/schwarzeni" target="_blank" title="Github">
+          Github
+        </a>
+      
+        <a class="hvr-bounce-in" href="https://space.bilibili.com/21884414" target="_blank" title="Bilibili">
+          Bilibili
+        </a>
+      
+        <a class="hvr-bounce-in" href="https://music.163.com/#/user/home?id=259848766" target="_blank" title="网易云音乐">
+          网易云音乐
+        </a>
+      
+        <a class="hvr-bounce-in" href="https://bangumi.tv/user/547268" target="_blank" title="Bangumi">
+          Bangumi
+        </a>
+      
+    </div>
+
+    <div class="friend-link">
+      <h2>友情链接</h2>
+      
+        <a class="hvr-bounce-in" href="https://blog.csdn.net/nzyalj" target="_blank" title="旧博客">
+          旧博客
+        </a>
+      
+        <a class="hvr-bounce-in" href="https://qwqaq.com/" target="_blank" title="QWQAQ">
+          QWQAQ
+        </a>
+      
+        <a class="hvr-bounce-in" href="https://geektutu.com/" target="_blank" title="极客兔兔">
+          极客兔兔
+        </a>
+      
+        <a class="hvr-bounce-in" href="https://hj24.life/" target="_blank" title="hj24">
+          hj24
+        </a>
+      
+    </div>
+  </div>
+</div>
+
+  
+</aside>
+
+        
+      </div>
+      
+    </div>
+    
+
+<script src="/third-party/wow/jquery.min.js"></script>
+<script src="/third-party/wow/wow.min.js"></script>
+<script>
+new WOW().init();
+</script>
+<!-- 修改浮动小按钮 -->
+<script src="/third-party/powerful-sidebar-util/lib/axios.min.js"></script>
+<script src="/third-party/powerful-sidebar-util/powerful-sidebar-util.js"></script>
+
+
+  <link rel="stylesheet" href="/plugin/fancybox/jquery.fancybox.css">
+  <script src="/plugin/fancybox/jquery.fancybox.pack.js"></script>
+
+
+
+  <link rel="stylesheet" href="/plugin/galmenu/GalMenu.css">
+  <script src="/plugin/galmenu/GalMenu.js"></script>
+  <div class="GalMenu GalDropDown">
+      <div class="circle" id="gal">
+        <div class="ring">
+          
+            <a href="/" title="" class="menuItem">首页</a>
+          
+            <a href="/tags" title="" class="menuItem">标签</a>
+          
+            <a href="/categories" title="" class="menuItem">分类</a>
+          
+            <a href="/archives" title="" class="menuItem">归档</a>
+          
+            <a href="/about" title="" class="menuItem">关于</a>
+          
+        </div>
+        
+          <audio id="audio" src="#"></audio>
+        
+      </div> 
+</div>
+<div id="overlay" style="opacity: 1; cursor: pointer;"></div>
+  <script type="text/javascript">var items = document.querySelectorAll('.menuItem');
+    for (var i = 0,
+    l = items.length; i < l; i++) {
+      items[i].style.left = (50 - 35 * Math.cos( - 0.5 * Math.PI - 2 * (1 / l) * i * Math.PI)).toFixed(4) + "%";
+      items[i].style.top = (50 + 35 * Math.sin( - 0.5 * Math.PI - 2 * (1 / l) * i * Math.PI)).toFixed(4) + "%"
+    }</script>
+<script type="text/javascript">
+  $(document).ready(function() {
+    $('body').GalMenu({
+      'menu': 'GalDropDown'
+    })
+  });
+</script>
+
+  <!-- <section class="hidden-xs"> 
+  <ul class="cb-slideshow"> 
+    <li><span>我</span></li> 
+    <li><span>永</span></li> 
+    <li><span>远</span></li> 
+    <li><span>喜</span></li> 
+    <li><span>欢</span></li> 
+    <li><span>02</span></li> 
+  </ul>
+</section> -->
+
+<script src="/js/script.js"></script>
+
+
+<!-- Global site tag (gtag.js) - Google Analytics -->
+<script async src="https://www.googletagmanager.com/gtag/js?id=UA-155992609-1"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+
+  gtag('config', 'UA-155992609-1');
+</script>
+
+
+<script type="text/x-mathjax-config">
+  MathJax.Hub.Config({
+    tex2jax: {
+      inlineMath: [ ['$','$'], ["\\(","\\)"] ],
+      processEscapes: true
+    }
+  });
+</script>
+
+<script src='https://cdnjs.cloudflare.com/ajax/libs/mathjax/2.7.5/latest.js?config=TeX-MML-AM_CHTML' async></script>
+
+
+  </div>
+	<script>
+	/*
+		var host = "localhost:4000"
+		var mainPageUrl = "http://" + host +"/blog";
+		var $folder = document.getElementById('main_folder');
+		var $main = document.getElementById('wrap');
+		var $container = document.getElementById('container');
+		if ( document.referrer.includes(host) || !(window.location.href === mainPageUrl || window.location.href === mainPageUrl + "/")) {
+			$folder.style.display = "none";	
+		} else {
+			$main.style.display = "none";
+		}
+		$container.style = "";
+		document.getElementById('go_to_main_page').onclick = function() {
+			$folder.style.display = "none";	
+			$main.style = "";
+		}
+*/
+	</script>
+</body>
+</html>
