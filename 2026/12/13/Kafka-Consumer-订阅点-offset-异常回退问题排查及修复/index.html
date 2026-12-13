@@ -1,0 +1,458 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  
+  <title>Kafka Consumer 订阅点 offset 异常回退问题排查及修复 | Schwarzeni&#39;s blog</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+  <meta name="description" content="修复了一个历史悠久且不稳定复现的问题 …">
+<meta name="keywords" content="kafka">
+<meta property="og:type" content="article">
+<meta property="og:title" content="Kafka Consumer 订阅点 offset 异常回退问题排查及修复">
+<meta property="og:url" content="http://blog.schwarzeni.com/2026/12/13/Kafka-Consumer-订阅点-offset-异常回退问题排查及修复/index.html">
+<meta property="og:site_name" content="Schwarzeni&#39;s blog">
+<meta property="og:description" content="修复了一个历史悠久且不稳定复现的问题 …">
+<meta property="og:locale" content="default">
+<meta property="og:updated_time" content="2026-12-13T12:12:52.211Z">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="Kafka Consumer 订阅点 offset 异常回退问题排查及修复">
+<meta name="twitter:description" content="修复了一个历史悠久且不稳定复现的问题 …">
+  
+    <link rel="alternate" href="/atom.xml" title="Schwarzeni&#39;s blog" type="application/atom+xml">
+  
+  
+    <link rel="icon" href="/images/favicon.ico">
+  
+  
+    <link href="//fonts.googleapis.com/css?family=Source+Code+Pro" rel="stylesheet" type="text/css">
+  
+  <link rel="stylesheet" href="/css/style.css">
+  <!-- <link rel="stylesheet" href="/plugin/bganimation/bg.css"> -->
+  
+
+  <link rel="stylesheet" href="/third-party/powerful-sidebar-util/powerful-sidebar-util.css">
+
+  <!-- add plugin for gittalk -->
+  <link rel="stylesheet" href="/third-party/gittalk/gittalk.css" type="text/css">
+</head>
+
+<body>
+	<style>
+		.main-folder {
+			width: 100%;
+			height: 100%;
+			position: absolute;
+			background-image: url("/blog/images/folder-pic.jpg") ;
+			background-size: 100%;
+			z-index: 100;
+	
+		}
+	</style>
+			<!--<div id="container" style="display: none"> -->
+		<!--	<div class="main-folder" id="main_folder"> -->
+		<!--	</div> -->
+	<div id="container">
+    <div id="wrap" style="min-height:100%">
+			<div class="outer">
+        <div class="widget-wrap mobile-header">
+  <h3 class="widget-title"></h3>
+  <div class="widget">
+    <img class="avatar" src="/images/avatar.png">
+    <h2 class="author">Schwarzeni</h2>
+    <h3 class="description"></h3>
+    <div class="count-box">
+      <a href="/archives"><div><strong>231</strong><br>文章</div></a>
+      <a href="/categories"><div><strong>7</strong><br>分类</div></a>
+      <a href="/tags"><div><strong>77</strong><br>标签</div></a>
+    </div>
+    <ul class="blog-link">
+     
+          <a href="/" title="Home">
+            <li>主页</li>
+          </a>
+        
+          <a href="/archives" title="Archives">
+            <li>归档</li>
+          </a>
+        
+          <a href="/categories" title="Categories">
+            <li>分类</li>
+          </a>
+        
+          <a href="/tags" title="Tags">
+            <li>标签</li>
+          </a>
+        
+          <a href="/plans" title="足迹">
+            <li>足迹</li>
+          </a>
+        
+          <a href="/about" title="About">
+            <li>关于</li>
+          </a>
+        
+          <a href="/works/leetcode-binarytree-edit/" title="LC 二叉树">
+            <li>LC 二叉树</li>
+          </a>
+        
+    </ul>
+  </div>
+</div>
+
+        <section id="main"><article id="post-Kafka-Consumer-订阅点-offset-异常回退问题排查及修复" class="wow slideInRight article article-type-post" itemscope itemprop="blogPost">
+  <div class="article-meta">
+    <a href="/2026/12/13/Kafka-Consumer-订阅点-offset-异常回退问题排查及修复/" class="article-date">
+  <time class="post-time" datetime="2026-12-13T12:10:47.000Z" itemprop="datePublished">
+    <span class="post-month">12月</span><br/>
+    <span class="post-day">13</span>
+  </time>
+</a>
+
+  </div>
+  <div class="article-inner">
+    
+    
+      <header class="article-header">
+        
+  
+    <h1 class="article-title" itemprop="name">
+      Kafka Consumer 订阅点 offset 异常回退问题排查及修复
+    </h1>
+  
+
+        <div>
+          
+  <div class="article-category">
+    <a class="article-category-link" href="/categories/技术/">技术</a>
+  </div>
+
+          
+              
+
+          
+        </div>
+      </header>
+    
+    <div class="article-entry" itemprop="articleBody">
+      
+        <p>修复了一个历史悠久且不稳定复现的问题 …</p>
+<a id="more"></a>
+<p><em>初稿纯手写，AI 仅参与局部笔误和表达的校准 ~</em></p>
+<h2 id="Kafka-的数据消费模式"><a href="#Kafka-的数据消费模式" class="headerlink" title="Kafka 的数据消费模式"></a>Kafka 的数据消费模式</h2><p>先讲一下相关的背景知识。当消费者从消息队列中消费数据时，需要记录消费进度，这样在切换消费者后，新的消费者就可以从已记录的位置继续消费。</p>
+<p>在消费 Kafka 数据时，Consumer 通过指定相同的 Group ID 加入同一个 Consumer Group，并订阅相应的 Topic。组内成员发生变化时，会触发 rebalance，重新分配各个 Partition 的消费任务。在完成 rebalance 后，Consumer Group 中的各个 Consumer 按照分配结果消费对应的 Partition 数据，并向 Kafka 提交消费进度。一个 Consumer Group 的分区分配与消费进度可以示意如下：</p>
+<ul>
+<li><p>需要消费 Topic A 的 Partition 1/2/3</p>
+</li>
+<li><p>1 分配给了 Consumer A ，消费到了 offset 10</p>
+</li>
+<li><p>2 分配给了 Consumer B ，消费到了 offset 11</p>
+</li>
+<li><p>3 分配给了 Consumer B ，消费到了 offset 6</p>
+</li>
+</ul>
+<p>对于一个 Consumer，一般的数据处理流程为：</p>
+<ul>
+<li><p>从 Kafka 拉取数据</p>
+</li>
+<li><p>内部处理数据</p>
+</li>
+<li><p>向 Kafka 提交数据的 offset</p>
+</li>
+</ul>
+<h2 id="订阅点-offset-回退的问题"><a href="#订阅点-offset-回退的问题" class="headerlink" title="订阅点 offset 回退的问题"></a>订阅点 offset 回退的问题</h2><p>这个问题其实由来已久，从我 2022 年入职的时候就一直存在，不过都是偶发的，现象为一个 Consumer Group 消费 Topic 某些 Partition 的进度 offset 突然回退到了一个非常老的点，比如说一个 Partition 原先已经消费到了 600000 了，但是突然回退到了 300000。如果 Consumer 的处理数据的性能非常强，那么这个堆积很快就会被消化掉，但是如果 Consumer 处理数据的速度并不是那么快，那么这就会严重影响新数据处理的时效性，此时就需要人工介入，校准订阅 offset 的值。</p>
+<p>此前针对这个问题的处理基本都是事后止损，主要有两种方案。第一种是在业务侧额外维护一份消费进度 offset，当出现 offset 回退时，基于这份记录跳过历史数据，大概的逻辑如下：</p>
+<figure class="highlight plain"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br></pre></td><td class="code"><pre><span class="line">func consume(msg) &#123;</span><br><span class="line">	// 历史数据直接跳过</span><br><span class="line">	if msg.offset &lt; localRecord(msg).offset &#123;</span><br><span class="line">		return</span><br><span class="line">	&#125;</span><br><span class="line">	process(msg)</span><br><span class="line">	// 记录 offset</span><br><span class="line">	saveToLocalRecord(msg)</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+<p>这种处理方式在 offset 发生回退时，依旧需要从 Kafka 拉取历史数据，只是跳过业务处理，并没有省去拉取数据的开销。这种方案可以让处理速度慢的 Consumer 加速跳过历史数据，但由于每次 offset 回退的幅度都较大，所以恢复消费进度依旧需要一定的时间。</p>
+<p>另一个方案就是前面提到的人工介入重置 offset，也即使用 Kafka 提供的 CLI 工具，人工校准一个 Consumer Group 下指定 Partition 的消费 offset。这种方式要求重置时 Consumer Group 中不能有活跃的 Consumer，换句话说，就是要停止全部 Consumer。这有两个问题：一是会导致线上短暂停流，影响部分对时效性要求较高的业务；二是假如存在无法停止的异常 Consumer，比如其所在机器的 PAAS agent 异常，未收到 Stop 命令，那么就无法进行重置操作。</p>
+<p>这个问题实际出现的频率非常低，此前一段时间可能一个季度都出现不了一次，即使出现了，通过上述两种方案也基本可以兜底，所以就一直也没排查具体出现的原因。直到 2026 年，有一个实例特别多（超过 1000 个）的 importer app 接入了消费 Kafka 的功能。这个 app 迭代比较频繁，需要高频率地上线（也就是重启实例），上线时频繁出现部分 Partition 的订阅 offset 回退问题。由于消费的数据比较重要，所以都配置了消费堆积的电话报警，而每次订阅 offset 的回退都会导致监控上的堆积异常，从而触发报警，这就不太行了，必须得排查订阅 offset 回退的原因，并进行修复。</p>
+<h2 id="问题产生原因分析"><a href="#问题产生原因分析" class="headerlink" title="问题产生原因分析"></a>问题产生原因分析</h2><p>我曾经就这个问题问过同事，得到的解释是：消费者线程卡死，导致某些历史数据对应的 offset 一直未提交，然后在后续某个时刻，将这个特别旧的 offset 提交上去了。但仔细想一下，这个解释并不充分。当前 app 处理的流式数据基本不会中断，假如真的异常提交了一个非常老的订阅点，只要 Consumer Group 没有发生 rebalance（重新分配 Partition -&gt; Consumer），后续新数据处理完毕后提交的 offset 就应当覆盖这个旧值，而不应出现回退后迟迟不恢复的情况。</p>
+<p>如果要用这个猜测解释持续回退，就需要旧 offset 提交后恰好发生 rebalance，使后续的新 offset 来不及覆盖旧值。这种巧合或许可以解释此前的偶发问题，却很难解释如今频繁出现的回退：importer app 每十次上线就有一两次出现回退。因此，我认为这个解释不足以说明当前的现象。</p>
+<p>当前 importer app 消费一个 Partition 的数据流程如下。这里有一个业务场景需要特别关注，<strong><code>process</code> 流程通常比较耗时，数据会流经多个队列，处理过程中还会执行同步高延时 RPC 请求，因此整体处理延时较高</strong>。</p>
+<figure class="highlight plain"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br></pre></td><td class="code"><pre><span class="line">[ consumer 线程拉取数据] --&gt; [内存 queue] --&gt; [process 线程1] --&gt; [提交本地 offset] --&gt; [独立线程定时提交至 Kafka]</span><br><span class="line">									   --&gt; [process 线程2] --&gt; [提交本地 offset]</span><br><span class="line">									   --&gt; [process 线程3] --&gt; [提交本地 offset]</span><br><span class="line">									   --&gt; ...</span><br></pre></td></tr></table></figure>
+<p><code>提交本地 offset</code> 是 C++ Kafka 库 librdkafka 提供的能力，因为假如每处理一条数据就立刻请求 Kafka 进行更新的话，网络通讯成本较高，且没有必要，所以 librdkafka 框架支持客户端先将 offset 提交至本地内存中，然后由它的内部线程定时将这个 offset 值提交至 Kafka 。</p>
+<p>在业务框架中，Consumer 从 Kafka 拉取数据后，会使用智能指针管理消息对象，并将提交本地 offset 的逻辑放在自定义删除器中，在消息对象释放时执行，类似于如下的形式：</p>
+<figure class="highlight c++"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br></pre></td><td class="code"><pre><span class="line"><span class="built_in">std</span>::<span class="built_in">shared_ptr</span>&lt;RdKafka::Message&gt; KafkaConsumer::consume() &#123;</span><br><span class="line">	<span class="built_in">std</span>::<span class="built_in">shared_ptr</span>&lt;RdKafka::Message&gt; msg(_consumer-&gt;consume(), [&amp;](RdKafka::Message* msg) &#123;</span><br><span class="line">		<span class="keyword">if</span> (msg) &#123;</span><br><span class="line">			offset_store(msg-&gt;partition(), msg-&gt;offset());</span><br><span class="line">		&#125;</span><br><span class="line">	&#125;);</span><br><span class="line">	<span class="comment">// ....</span></span><br><span class="line">	<span class="keyword">return</span> msg;</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+<p><strong>注意，这里的 <code>offset_store</code> 不会校验新 offset 是否小于原值</strong>，也即可以将 offset 从原来的 1000 设置为 50。另外，消费者需要注册 rebalance 回调，在分区分配被撤销时调用 <code>unassign</code> 函数，停止消费当前分配的分片（具体停止流程由 librdkafka 控制，但需要使用者显式调用），类似于如下的形式：</p>
+<figure class="highlight c++"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br></pre></td><td class="code"><pre><span class="line"><span class="function"><span class="keyword">void</span> <span class="title">rebalance_revoke_cb</span><span class="params">(RdKafka::KafkaConsumer* consumer, <span class="comment">/* ... */</span>)</span> </span>&#123;</span><br><span class="line">	consumer-&gt;unassign();</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+<p>需要注意的是，在调用 <code>unassign</code> 时，librdkafka 会主动向 Kafka 再提交一次 offset，并将本地记录的 offset 重置为 <code>INVALID</code>。但<strong>这一流程与业务侧更新本地 offset 的流程是异步的</strong>。</p>
+<p>基于上述场景，可以推导出这个一个异常流程。我们以单 Partition + 两个 Consumer（A/B）为例：</p>
+<figure class="highlight plain"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br></pre></td><td class="code"><pre><span class="line">t1: 这个 Partition 分配给了 A ，此时 A 开始消费，本地记录的订阅 offset 为 100</span><br><span class="line">t2: 发生了 rebalance ，Partition 改由 B 消费，A 执行 unassign ，将 offset 设置为 INVALID</span><br><span class="line">...</span><br><span class="line">t3: B 持续消费，并定期提交 offset，此时已向 Kafka 提交的订阅 offset 为 10000</span><br></pre></td></tr></table></figure>
+<p>但根据前面介绍的处理流程，importer app 会将数据写入内存队列，异步进行处理。虽然 A 在 t2 时刻已不再负责该 Partition，但内存队列中依然积压了一些数据。再加上前面提到的单条数据处理延时较高，因此可能出现如下情况：</p>
+<figure class="highlight plain"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><span class="line">t2.1: A 持续处理内存队列中积压的数据，并提交本地 offset ，INVALID 又被改成了具体的值</span><br><span class="line">t2.2: A 内存队列中的数据处理完毕，本地 offset 推进至 110</span><br></pre></td></tr></table></figure>
+<p>由于 A 从 t2 时刻起就不负责消费数据了，所以虽然后续更新了本地的 offset，但是不会被提交至远端的 Kafka 。此时我们发现，A 中本地记录的 offset 已经不符合预期了，也即从 INVALID 变成了 110 。</p>
+<p>接下来就是故障发生的场景，当 importer app 上线时，依次触发了 B 和 A 的重启：</p>
+<figure class="highlight plain"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br></pre></td><td class="code"><pre><span class="line">t4: B 重启，触发了 rebalance ，由 A 来接管</span><br><span class="line">t5: A 由于数据处理得较慢，在定期提交的周期（1s）内未更新本地 offset，本地残留的旧 offset 110 被提交至 Kafka</span><br><span class="line">t6: B 重启完毕，A 开始重启，又触发了 rebalance，此时由 B 来接管</span><br><span class="line">t7: B 根据被覆盖后的订阅点恢复消费，相较于之前的 10000，消费进度发生了大幅度回退</span><br><span class="line">t8: A 完成重启，消费者组稳定，从外部监控可以观测到回退现象了</span><br></pre></td></tr></table></figure>
+<p>解决方案也比较明确，思路类似于分布式系统中切主后过滤旧主消息：为每个分区分配周期维护一个版本号（assignment epoch），并将消息与消费它时的版本号绑定。只有消息所属的 assignment epoch 与当前 epoch 一致，才允许更新本地 offset，从而防止旧数据的污染。代码示例如下，省略了线程安全相关的代码：</p>
+<figure class="highlight c++"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br></pre></td><td class="code"><pre><span class="line"><span class="keyword">uint64_t</span> _assignment_epoch = <span class="number">0</span>;</span><br><span class="line"><span class="built_in">std</span>::<span class="built_in">shared_ptr</span>&lt;RdKafka::Message&gt; KafkaConsumer::consume() &#123;</span><br><span class="line">	<span class="keyword">const</span> <span class="keyword">uint64_t</span> curr_epoch = _assignment_epoch; <span class="comment">// 固化消费消息那一刻的 epoch</span></span><br><span class="line">	<span class="built_in">std</span>::<span class="built_in">shared_ptr</span>&lt;RdKafka::Message&gt; msg(_consumer-&gt;consume(), [<span class="keyword">this</span>, curr_epoch](RdKafka::Message* msg) &#123;</span><br><span class="line">		<span class="keyword">if</span> (msg &amp;&amp; curr_epoch == _assignment_epoch) &#123; <span class="comment">// 与当前的 epoch 进行判断</span></span><br><span class="line">			offset_store(msg-&gt;partition(), msg-&gt;offset());</span><br><span class="line">		&#125;</span><br><span class="line">	&#125;);</span><br><span class="line">	<span class="comment">// ....</span></span><br><span class="line">	<span class="keyword">return</span> msg;</span><br><span class="line">&#125;</span><br><span class="line"></span><br><span class="line"><span class="function"><span class="keyword">void</span> <span class="title">rebalance_revoke_cb</span><span class="params">(RdKafka::KafkaConsumer* consumer, <span class="comment">/* ... */</span>)</span> </span>&#123;</span><br><span class="line">	_assignment_epoch ++; <span class="comment">// rebalance 时 epoch 自增</span></span><br><span class="line">	consumer-&gt;unassign();</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+<h2 id="问题是如何定位的"><a href="#问题是如何定位的" class="headerlink" title="问题是如何定位的"></a>问题是如何定位的</h2><p>前面一节先给出了问题出现的原因，那么这个原因是如何查出来的呢？实话说，可能就是运气好……我是从 12 月 3 日 16:30 开始排查的。一开始，想结合 Kafka 的 <code>__consumer_offsets</code> Topic 中记录的提交信息、importer app 输出的相关日志、源码以及消费堆积监控进行分析，看看能否找到线索，但最后一无所获。接着，我怀疑此前做的防跳 offset 机制有问题，晚上又从 20:00 查到 22:30，最后发现方向错了：这个机制不会影响 offset 的提交。</p>
+<p>第二天上午，我感觉不能再像无头苍蝇一样四处碰运气了，于是重新分析这个问题。问题的本质是：有某个异常客户端向 Kafka 提交了错误的 offset。因此，需要找到所有提交 offset 的地方，梳理前后的执行逻辑，确认是否存在缺陷，以及待提交的 offset 值会在哪些地方被修改。</p>
+<p>于是，我开始分析 librdkafka 源码，发现设置本地 offset 时没有校验新值是否小于原值。再结合此前了解到的 importer app 异步处理数据、更新本地 offset 的模式，就设想出了上一节的问题时间线。有了这个设想后，我让 AI 构造了对应场景，并在本地运行代码测试，果然复现了设想中的现象。此时基本可以确认，这至少是引起订阅点 offset 回退的原因之一。定位问题后，修复思路就非常明确了，也就是上一节提到的：引入 epoch 校验，阻止旧分配周期中的消息更新本地 offset。</p>
+<p>我上面贴的相关代码，实际上来自组内基于 librdkafka 封装的一个业务框架。这个框架写于我入职前，组内大部分消费 Kafka 的 app 都在使用。因此，之前存量 app 偶发的 offset 回退问题，大概率也是同一个原因导致的。</p>
+<p>我在校验 epoch 处加了一些日志，在问题修复上线后，确实也观察到了有相关日志输出，并且之后一周也未观察到 offset 回退的问题了。但是我目前也说不好是否可能会有其它的问题导致订阅 offset 回退，所以还是需要持续观察，别提前开香槟。</p>
+
+      
+    </div>
+    <footer class="article-footer">
+      <a data-url="http://blog.schwarzeni.com/2026/12/13/Kafka-Consumer-订阅点-offset-异常回退问题排查及修复/" data-id="cmxlt152l002i1csvs98zwmoa" class="article-share-link">Share</a>
+      
+      
+  <ul class="article-tag-list"><li class="article-tag-list-item"><a class="article-tag-list-link" href="/tags/kafka/">kafka</a></li></ul>
+
+    </footer>
+  </div>
+  
+    
+<nav id="article-nav">
+  
+  
+    <a href="/2026/12/06/pi-agent-环境配置/" id="article-nav-older" class="article-nav-link-wrap">
+      <strong class="article-nav-caption">Older</strong>
+      <div class="article-nav-title">pi agent 环境配置</div>
+    </a>
+  
+</nav>
+
+  
+  
+    
+    <script src="/third-party/gittalk/gittalk.min.js"></script>
+    <script src="/third-party/gittalk/md5.min.js"></script>
+    <div id="gitalk-container"></div>
+    <script>
+    var gitalk = new Gitalk({
+      clientID: '18bc624fc12c1f06fdd3',
+      clientSecret: '3f7d7806ef813726f3f930b554f3ed5a12af9a25',
+      repo: 'schwarzeni.comment.github.io',
+      owner: 'schwarzeni',
+      admin: ['schwarzeni'],
+      id: md5(location.pathname),      // Ensure uniqueness and length less than 50
+      distractionFreeMode: false  // Facebook-like distraction free mode
+    })
+
+    gitalk.render('gitalk-container')
+    </script>
+    
+</article>
+
+
+</section>
+        
+          <aside id="sidebar">
+  
+    <div class="widget-wrap">
+  <h3 class="widget-title"></h3>
+  <div class="widget">
+    <h1 class="blog-title">Schwarzeni&#39;s blog</h1>
+    <h2 class="blog-subtitle">Welcome to my secret garden</h2>
+    <ul class="blog-link">
+     
+          <a href="/" title="Home">
+            <li>主页</li>
+          </a>
+        
+          <a href="/archives" title="Archives">
+            <li>归档</li>
+          </a>
+        
+          <a href="/categories" title="Categories">
+            <li>分类</li>
+          </a>
+        
+          <a href="/tags" title="Tags">
+            <li>标签</li>
+          </a>
+        
+          <a href="/plans" title="足迹">
+            <li>足迹</li>
+          </a>
+        
+          <a href="/about" title="About">
+            <li>关于</li>
+          </a>
+        
+          <a href="/works/leetcode-binarytree-edit/" title="LC 二叉树">
+            <li>LC 二叉树</li>
+          </a>
+        
+    </ul>
+  </div>
+</div>
+
+  
+    <div class="widget-wrap">
+  <h3 class="widget-title"></h3>
+  <div class="widget">
+    <img class="avatar" src="/images/avatar.png">
+    <h2 class="author">Schwarzeni</h2>
+    <h3 class="description"></h3>
+    <div class="count-box">
+      <a href="/archives"><div><strong>231</strong><br>文章</div></a>
+      <a href="/categories"><div><strong>7</strong><br>分类</div></a>
+      <a href="/tags"><div><strong>77</strong><br>标签</div></a>
+    </div>
+
+
+
+    <div class="social-link">
+      
+        <a class="hvr-bounce-in" href="http://github.com/schwarzeni" target="_blank" title="Github">
+          Github
+        </a>
+      
+        <a class="hvr-bounce-in" href="https://space.bilibili.com/21884414" target="_blank" title="Bilibili">
+          Bilibili
+        </a>
+      
+        <a class="hvr-bounce-in" href="https://music.163.com/#/user/home?id=259848766" target="_blank" title="网易云音乐">
+          网易云音乐
+        </a>
+      
+        <a class="hvr-bounce-in" href="https://bangumi.tv/user/547268" target="_blank" title="Bangumi">
+          Bangumi
+        </a>
+      
+    </div>
+
+    <div class="friend-link">
+      <h2>友情链接</h2>
+      
+        <a class="hvr-bounce-in" href="https://blog.csdn.net/nzyalj" target="_blank" title="旧博客">
+          旧博客
+        </a>
+      
+        <a class="hvr-bounce-in" href="https://qwqaq.com/" target="_blank" title="QWQAQ">
+          QWQAQ
+        </a>
+      
+        <a class="hvr-bounce-in" href="https://geektutu.com/" target="_blank" title="极客兔兔">
+          极客兔兔
+        </a>
+      
+        <a class="hvr-bounce-in" href="https://hj24.life/" target="_blank" title="hj24">
+          hj24
+        </a>
+      
+    </div>
+  </div>
+</div>
+
+  
+</aside>
+
+        
+      </div>
+      
+    </div>
+    
+
+<script src="/third-party/wow/jquery.min.js"></script>
+<script src="/third-party/wow/wow.min.js"></script>
+<script>
+new WOW().init();
+</script>
+<!-- 修改浮动小按钮 -->
+<script src="/third-party/powerful-sidebar-util/lib/axios.min.js"></script>
+<script src="/third-party/powerful-sidebar-util/powerful-sidebar-util.js"></script>
+
+
+  <link rel="stylesheet" href="/plugin/fancybox/jquery.fancybox.css">
+  <script src="/plugin/fancybox/jquery.fancybox.pack.js"></script>
+
+
+
+  <link rel="stylesheet" href="/plugin/galmenu/GalMenu.css">
+  <script src="/plugin/galmenu/GalMenu.js"></script>
+  <div class="GalMenu GalDropDown">
+      <div class="circle" id="gal">
+        <div class="ring">
+          
+            <a href="/" title="" class="menuItem">首页</a>
+          
+            <a href="/tags" title="" class="menuItem">标签</a>
+          
+            <a href="/categories" title="" class="menuItem">分类</a>
+          
+            <a href="/archives" title="" class="menuItem">归档</a>
+          
+            <a href="/about" title="" class="menuItem">关于</a>
+          
+        </div>
+        
+          <audio id="audio" src="#"></audio>
+        
+      </div> 
+</div>
+<div id="overlay" style="opacity: 1; cursor: pointer;"></div>
+  <script type="text/javascript">var items = document.querySelectorAll('.menuItem');
+    for (var i = 0,
+    l = items.length; i < l; i++) {
+      items[i].style.left = (50 - 35 * Math.cos( - 0.5 * Math.PI - 2 * (1 / l) * i * Math.PI)).toFixed(4) + "%";
+      items[i].style.top = (50 + 35 * Math.sin( - 0.5 * Math.PI - 2 * (1 / l) * i * Math.PI)).toFixed(4) + "%"
+    }</script>
+<script type="text/javascript">
+  $(document).ready(function() {
+    $('body').GalMenu({
+      'menu': 'GalDropDown'
+    })
+  });
+</script>
+
+  <!-- <section class="hidden-xs"> 
+  <ul class="cb-slideshow"> 
+    <li><span>我</span></li> 
+    <li><span>永</span></li> 
+    <li><span>远</span></li> 
+    <li><span>喜</span></li> 
+    <li><span>欢</span></li> 
+    <li><span>02</span></li> 
+  </ul>
+</section> -->
+
+<script src="/js/script.js"></script>
+
+
+<!-- Global site tag (gtag.js) - Google Analytics -->
+<script async src="https://www.googletagmanager.com/gtag/js?id=UA-155992609-1"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+
+  gtag('config', 'UA-155992609-1');
+</script>
+
+
+<script type="text/x-mathjax-config">
+  MathJax.Hub.Config({
+    tex2jax: {
+      inlineMath: [ ['$','$'], ["\\(","\\)"] ],
+      processEscapes: true
+    }
+  });
+</script>
+
+<script src='https://cdnjs.cloudflare.com/ajax/libs/mathjax/2.7.5/latest.js?config=TeX-MML-AM_CHTML' async></script>
+
+
+  </div>
+	<script>
+	/*
+		var host = "localhost:4000"
+		var mainPageUrl = "http://" + host +"/blog";
+		var $folder = document.getElementById('main_folder');
+		var $main = document.getElementById('wrap');
+		var $container = document.getElementById('container');
+		if ( document.referrer.includes(host) || !(window.location.href === mainPageUrl || window.location.href === mainPageUrl + "/")) {
+			$folder.style.display = "none";	
+		} else {
+			$main.style.display = "none";
+		}
+		$container.style = "";
+		document.getElementById('go_to_main_page').onclick = function() {
+			$folder.style.display = "none";	
+			$main.style = "";
+		}
+*/
+	</script>
+</body>
+</html>
