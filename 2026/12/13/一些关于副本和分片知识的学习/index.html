@@ -1,0 +1,477 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  
+  <title>一些关于复制和分片知识的学习 | Schwarzeni&#39;s blog</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+  <meta name="description" content="我发现其我对于复制和分片的了解不是很深入，最近两周周末，基于 Kafka 和 MongoDB 的源码，粗略学了一下在真实的项目中，这两技术是如何落地的">
+<meta name="keywords" content="分布式">
+<meta property="og:type" content="article">
+<meta property="og:title" content="一些关于复制和分片知识的学习">
+<meta property="og:url" content="http://blog.schwarzeni.com/2026/12/13/一些关于副本和分片知识的学习/index.html">
+<meta property="og:site_name" content="Schwarzeni&#39;s blog">
+<meta property="og:description" content="我发现其我对于复制和分片的了解不是很深入，最近两周周末，基于 Kafka 和 MongoDB 的源码，粗略学了一下在真实的项目中，这两技术是如何落地的">
+<meta property="og:locale" content="default">
+<meta property="og:updated_time" content="2026-12-13T12:30:55.558Z">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="一些关于复制和分片知识的学习">
+<meta name="twitter:description" content="我发现其我对于复制和分片的了解不是很深入，最近两周周末，基于 Kafka 和 MongoDB 的源码，粗略学了一下在真实的项目中，这两技术是如何落地的">
+  
+    <link rel="alternate" href="/atom.xml" title="Schwarzeni&#39;s blog" type="application/atom+xml">
+  
+  
+    <link rel="icon" href="/images/favicon.ico">
+  
+  
+    <link href="//fonts.googleapis.com/css?family=Source+Code+Pro" rel="stylesheet" type="text/css">
+  
+  <link rel="stylesheet" href="/css/style.css">
+  <!-- <link rel="stylesheet" href="/plugin/bganimation/bg.css"> -->
+  
+
+  <link rel="stylesheet" href="/third-party/powerful-sidebar-util/powerful-sidebar-util.css">
+
+  <!-- add plugin for gittalk -->
+  <link rel="stylesheet" href="/third-party/gittalk/gittalk.css" type="text/css">
+</head>
+
+<body>
+	<style>
+		.main-folder {
+			width: 100%;
+			height: 100%;
+			position: absolute;
+			background-image: url("/blog/images/folder-pic.jpg") ;
+			background-size: 100%;
+			z-index: 100;
+	
+		}
+	</style>
+			<!--<div id="container" style="display: none"> -->
+		<!--	<div class="main-folder" id="main_folder"> -->
+		<!--	</div> -->
+	<div id="container">
+    <div id="wrap" style="min-height:100%">
+			<div class="outer">
+        <div class="widget-wrap mobile-header">
+  <h3 class="widget-title"></h3>
+  <div class="widget">
+    <img class="avatar" src="/images/avatar.png">
+    <h2 class="author">Schwarzeni</h2>
+    <h3 class="description"></h3>
+    <div class="count-box">
+      <a href="/archives"><div><strong>232</strong><br>文章</div></a>
+      <a href="/categories"><div><strong>7</strong><br>分类</div></a>
+      <a href="/tags"><div><strong>77</strong><br>标签</div></a>
+    </div>
+    <ul class="blog-link">
+     
+          <a href="/" title="Home">
+            <li>主页</li>
+          </a>
+        
+          <a href="/archives" title="Archives">
+            <li>归档</li>
+          </a>
+        
+          <a href="/categories" title="Categories">
+            <li>分类</li>
+          </a>
+        
+          <a href="/tags" title="Tags">
+            <li>标签</li>
+          </a>
+        
+          <a href="/plans" title="足迹">
+            <li>足迹</li>
+          </a>
+        
+          <a href="/about" title="About">
+            <li>关于</li>
+          </a>
+        
+          <a href="/works/leetcode-binarytree-edit/" title="LC 二叉树">
+            <li>LC 二叉树</li>
+          </a>
+        
+    </ul>
+  </div>
+</div>
+
+        <section id="main"><article id="post-一些关于副本和分片知识的学习" class="wow slideInRight article article-type-post" itemscope itemprop="blogPost">
+  <div class="article-meta">
+    <a href="/2026/12/13/一些关于副本和分片知识的学习/" class="article-date">
+  <time class="post-time" datetime="2026-12-13T12:14:44.000Z" itemprop="datePublished">
+    <span class="post-month">12月</span><br/>
+    <span class="post-day">13</span>
+  </time>
+</a>
+
+  </div>
+  <div class="article-inner">
+    
+    
+      <header class="article-header">
+        
+  
+    <h1 class="article-title" itemprop="name">
+      一些关于复制和分片知识的学习
+    </h1>
+  
+
+        <div>
+          
+  <div class="article-category">
+    <a class="article-category-link" href="/categories/技术/">技术</a>
+  </div>
+
+          
+              
+
+          
+        </div>
+      </header>
+    
+    <div class="article-entry" itemprop="articleBody">
+      
+        <p>我发现其我对于复制和分片的了解不是很深入，最近两周周末，基于 Kafka 和 MongoDB 的源码，粗略学了一下在真实的项目中，这两技术是如何落地的</p>
+<a id="more"></a>
+<h2 id="复制"><a href="#复制" class="headerlink" title="复制"></a>复制</h2><p>核心为降低数据丢失的概率，多副本总比比单副本数据丢失的概率小，不过这有额外的数据一致性维护成本，以及对写的效率有降低</p>
+<h3 id="Kafka-副本机制"><a href="#Kafka-副本机制" class="headerlink" title="Kafka 副本机制"></a>Kafka 副本机制</h3><h4 id="副本同步流程"><a href="#副本同步流程" class="headerlink" title="副本同步流程"></a>副本同步流程</h4><p>假设一个 partition 的 3 副本。</p>
+<p>首先数据会被写到 leader 副本处，leader 写入数据后会更新本地 LEO 。</p>
+<p>然后 follower 会进行从 leader 处拉取数据，在请求中会带上当前 follower 的 LEO ，leader 根据这个值将 LEO 及其后面的批量的数据发给 follower<br>follower 在同步到数据后，会更新本地的 LEO ，这个更新的 LEO 会随着下一次拉取数据的请求带上。</p>
+<p>基于上述场景，假如有如下现状：<br><figure class="highlight plain"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br></pre></td><td class="code"><pre><span class="line">Leader LEO = 110</span><br><span class="line">F1 LEO     = 108</span><br><span class="line">F2 LEO     = 105</span><br></pre></td></tr></table></figure></p>
+<h4 id="几个关键状态"><a href="#几个关键状态" class="headerlink" title="几个关键状态"></a>几个关键状态</h4><p>作为消息队列的设计者，我们有三个方面需要考虑（暂不考虑事务的场景）：</p>
+<ul>
+<li>处理生产者的写入请求时，如何判断一条消息可以被认为是写入成功的</li>
+<li>处理消费者的读取请求时，如何判断一条消息可以被读取</li>
+<li>处理 ISR 副本状态，如何判断一个副本是否可以被认为是同步副本</li>
+</ul>
+<p>对于数据写入：</p>
+<ul>
+<li>配置的 ack=0 ，那么不论 leader 是否落盘成功，都会直接返回给生产者成功</li>
+<li>配置的 ack=1 ，那么需要等 leader 副本数据追加成功（但不等待落盘），无需等待 follower 同步数据，就可以告知数据写入成功</li>
+<li>配置的 ack=all ，那么就需要等待一定数量的 ISR 副本完成数据同步后，也即 ISR follower LEO &gt; 数据写入 offset 时，才可以被认为是成功的。<ul>
+<li><code>min.insync.replicas</code> 的值为 1 ，则允许最少只有一个 ISR 副本确认，比如假如 ISR 中只有 leader 一个，则此时只用 leader 确认即可，但是假如 ISR 中有三个副本，则需要等待三个副本都确认。</li>
+<li><code>min.insync.replicas</code> 的值为 2 ，则至少要两个 ISR 确认，如果 ISR 中只有一个 leader 副本了，则直接拒接写入</li>
+</ul>
+</li>
+<li>ack 用于控制是否需要副本参与确认，而 <code>min.insync.replicas</code> 用于设置至少需要几个副本确认</li>
+</ul>
+<p>对于数据读取，kafka 会基于 ISR 中各个副本的 LEO 的最小值，计算出 HW ，消费者只允许读取 HW 之前的数据。这样做的核心目的是为了确保消费者读取到的数据是已经进行了副本的同步，且可以在正常安全的选主条件下进行故障切换不丢数据，防止出现消费者读取到 leader 独有的记录后，leader 切换，相关记录丢失。</p>
+<p>对于 ISR 副本的维护，各个副本的 LEO 是其中的一个判断指标，还有其他的一些指标，例如距离上一次被认为追上 leader 副本，还没有超过允许的 lag 时间。另外一个新加入的副本，需要保证它的 LEO 达到当前 ISR 的 HW 及当前 leader epoch 的起始 offset 才行。</p>
+<h3 id="MongoDB-副本集机制"><a href="#MongoDB-副本集机制" class="headerlink" title="MongoDB 副本集机制"></a>MongoDB 副本集机制</h3><p>首先需要明确的一点是，在数据同步的时候，源节点可以为 Primary 也可以为 Secondary 节点，这里先统称 source （同步源）和 follower（同步目标）。</p>
+<p>数据库的数据同步相比较消息队列来说会复杂一些，因为用户对于数据的原始操作不是 append only 的，并且会涉及到对于同一份 doc 的并发修改。</p>
+<h4 id="同步的数据内容"><a href="#同步的数据内容" class="headerlink" title="同步的数据内容"></a>同步的数据内容</h4><p>首先需要明确，follower 需要同步的数据是什么？如果每次同步全量表的数据，那么成本较高，所以只能做增量同步。如果是同步每一次用户原始请求的内容，那么在并发场景下数据一致性以及容错的处理会很复杂。对此，需要同步的数据实际上可以为 doc 被操作修改后的值，比如：</p>
+<figure class="highlight plain"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line">&#123;&quot;_id&quot;: &quot;1&quot;, &quot;k1&quot;: 1, &quot;k2&quot;: 2&#125;</span><br></pre></td></tr></table></figure>
+<p>如果用户并发对这个 doc 进行了修改：</p>
+<figure class="highlight plain"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br></pre></td><td class="code"><pre><span class="line">T1001 &quot;_id&quot; = &quot;1&quot; : k1 += 1</span><br><span class="line">T1002 &quot;_id&quot; = &quot;1&quot; : k1 += 3</span><br><span class="line">T1003 &quot;_id&quot; = &quot;1&quot; : k2 = 4</span><br></pre></td></tr></table></figure>
+<p>那么这些修改实际上可以描述为：</p>
+<figure class="highlight plain"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br></pre></td><td class="code"><pre><span class="line">&#123;&quot;_id&quot;:1, &quot;k1&quot;: 2&#125;</span><br><span class="line">&#123;&quot;_id&quot;:1, &quot;k1&quot;: 5&#125;</span><br><span class="line">&#123;&quot;_id&quot;:1, &quot;k2&quot;: 4&#125;</span><br></pre></td></tr></table></figure>
+<p>也就是相关字段目标的状态。当然这个仅是 doc 中字段值变更的场景，oplog 中还会包含数据增/删，以及一些系统的操作</p>
+<h4 id="数据源端"><a href="#数据源端" class="headerlink" title="数据源端"></a>数据源端</h4><p>接下来，需要明确在 source 端 oplog 生成的流程。oplog 是存储在一个特殊的表中的 <code>local.oplog.rs</code>。对于一个 doc 的变更的操作，是和 oplog 的变更放在一个事务中进行提交的，这个的核心目的是为了保证 本地数据变更 和 oplog 的生成是原子性的， Primary 节点的数据写入样例如下：</p>
+<figure class="highlight plain"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br></pre></td><td class="code"><pre><span class="line">事务开始：</span><br><span class="line">	修改本地 doc 中的数据</span><br><span class="line">	修改对应索引中的数据</span><br><span class="line">	生成 oplog</span><br><span class="line">事务提交/回滚</span><br></pre></td></tr></table></figure>
+<p>事务中进行操作，本质上都是通过存储引擎修改本地的数据，也即生成一个新的版本，而事务的提交/回滚，是让本次新增的版本对外可见/撤掉这个版本。</p>
+<p>如果是 primary 作为 source ，则每次在处理用户请求时，除了修改本地数据之外，还会记一份 oplog ，而对于 secondary ，在完成数据同步后，会先记 oplog，这样其它的 follower 也可以从它这儿同步数据 ，接着会基于 oplog 进行数据和索引的生效。</p>
+<p>这里有一点需要注意的是，假设整个同步的链路为 <code>P -&gt; S1 -&gt; S2</code> ，那么 S1 向 P 汇报的不只有自身的同步进度，还会顺带汇报它下游，也就是 S2 的进度。这样在 write concern 的场景中，P 就可以感知到是否有超过多数完成了写入。</p>
+<h4 id="follower-端"><a href="#follower-端" class="headerlink" title="follower 端"></a>follower 端</h4><p>为了提升同步的速度，follower 都是批量拉起 oplog 的，并且在本地回放的时候，是按照数据库 + doc 进行分组，并行回放的同时，保证同一份 doc 的 oplog 是顺序的。和 Primary 不同是，这些操作不是被框在一个事务里的，整体流程如下：</p>
+<figure class="highlight plain"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br></pre></td><td class="code"><pre><span class="line">同步 oplog</span><br><span class="line">批量写入本地 oplog</span><br><span class="line">基于 oplog 将变更应用到数据和索引中</span><br></pre></td></tr></table></figure>
+<p>那么假如其中 follower 发生了重启怎么办？为此需要维护一些状态</p>
+<ul>
+<li>有效 oplog 的位置：使用 <code>oplogTruncateAfterPoint</code> 进行标记，以应对 oplog 批量同步写入期间挂掉的场景。在重启后，截断 oplogTruncateAfterPoint 之后的 oplog 重新同步。这个是在 oplog 完成同步后进行更新。</li>
+<li>完成生效的 oplog 的位置：使用 <code>appliedThrough</code> 进行标记，以应用 oplog 批量生效阶段挂掉的场景。对于这个位置之前的 oplog 均已完成回放，之后的不一定。这个是在当前批次 oplog 完成生效后进行更新。</li>
+<li>如何判断 follower 数据跟 source 数据一致：使用 <code>minValid</code> 进行标记，如果完成生效的 oplog 达到了这个值，就代表这个 follower 是保持同步的状态，可以保持 secondary 的状态</li>
+</ul>
+<h4 id="oplog-维护策略"><a href="#oplog-维护策略" class="headerlink" title="oplog 维护策略"></a>oplog 维护策略</h4><p>oplog 这种 append only 的数据结构，是不会无限增长的，那么假如 follower 同步的速度过慢，以至于它需要获取的最老的 oplog 都过期了，应该怎么办？</p>
+<p>此时这个 follower 就会主动进入 RECOVERING 状态，建立一个新的 baseline，同步全量数据 + 期间增量变更 ，然后重新进入正常的增量同步。比如说，以 t 时刻作为基线，会同步 t 时刻之前的全量数据，并且在数据同步期间，也会同步 t 时刻之后的 oplog ，这部分 oplog 在数据回放前都不会过期。在完成全量数据同步后，会回放后续增量的 oplog ，来补全相关的变更。</p>
+<h4 id="follower-端处理读请求"><a href="#follower-端处理读请求" class="headerlink" title="follower 端处理读请求"></a>follower 端处理读请求</h4><p>当外部发起读请求时，如果 readConcern 中的 level 为 local ，则直接可以读到实例本地的最新值，但假如 level 为 majority 的话，当最新的数据还没有被多数副本同步时，读取到的是老的数据。这里需要注意的是，secondary 节点也可以承接 level 为 majority 的请求，它是通过同步 primary 节点的信息来获取到数据同步的全局状态信息的。</p>
+<h2 id="分片"><a href="#分片" class="headerlink" title="分片"></a>分片</h2><p>随着数据量的增长，单台机器无法承载全部的计算 &amp; 存储，此时就需要将数据进行分片，由不同的机器协同进行处理。这就是所谓的纵向扩展。在分片时，我们需要注意设计合理的分片策略，以使得计算 &amp; 存储在各个机器上分布的相对均匀，另外还需要考虑分片扩容时的数据搬迁问题。Kafka 的分片机制相对比较简单，这里就不单独开一节讲了。</p>
+<h3 id="Mongo-分片集群"><a href="#Mongo-分片集群" class="headerlink" title="Mongo 分片集群"></a>Mongo 分片集群</h3><h4 id="概述"><a href="#概述" class="headerlink" title="概述"></a>概述</h4><p>对于 MongoDB 分片集群来说，它是按照 chunk 粒度来管理数据的，一个关系为：</p>
+<ul>
+<li>一批数据归属于一个 chunk 中，一条对数据对应哪个 chunk ，是基于数据的分片键计算得出的</li>
+<li>一个 shard 上有一批 chunk ，每一个 chunk 归属于一个 shard 上<br>需要注意的是，chunk 是一个逻辑概念，没有物理存储的容器</li>
+</ul>
+<h4 id="为什么需要-chunk"><a href="#为什么需要-chunk" class="headerlink" title="为什么需要 chunk"></a>为什么需要 chunk</h4><p>按照 chunk 粒度来管理数据，可以便于分片集群的数据管理，因为对于分片集群数据的读写，首先需要明确这条数据需要落到哪个 shard 上。假如按照单条数据的粒度，那么就需要记录 数据 -&gt; 分片的映射，维护成本高，当然可以通过 hash 等方式来进行计算，但是假如分片有扩缩容时，会导致大量映射的重建。假如按照表粒度或者更高的粒度来管理数据，那么就没法利用分片的特性来提升读写吞吐。按照 chunk 粒度，每一个 chunk 对应的是一定范围的数据，这样便于批量对于这些数据进行操作。</p>
+<h4 id="如何路由请求"><a href="#如何路由请求" class="headerlink" title="如何路由请求"></a>如何路由请求</h4><p>对于读写请求，mongos 会确认请求中查询条件是否包含分片键，假如是包含的，则会尝试基于查询条件中的分片键的范围和实际 chunk 的区间进行比对，来确认需要请求哪些 shard ，这个是根据缓存的 config server 中记录的 chunk 范围信息来判断的。如果查询条件不包含分片键，则需要请求所有的分片。所以最好基于实际的业务场景来选择分片键。假如 mongos 缓存的路由信息已经过期了，那么请求的 mongod 会提示 mongos 请求错误，需要刷新缓存。</p>
+<h4 id="chunk-搬迁"><a href="#chunk-搬迁" class="headerlink" title="chunk 搬迁"></a>chunk 搬迁</h4><p>当一个 chunk 中的数据量过大时，chunk 会分裂为多个子 chunk ，balancer 会在不同分片间搬运这些 chunk ，以达到各个 shard 间 chunk 数据量均衡的目的。在搬迁时，会出现短暂的停写和停读。一般的流程为：</p>
+<ul>
+<li>目标 shard 先同步源 shard 上 chunk 的数据 + 捕获同步数据变更（也就是同步期间有哪些数据有变更）</li>
+<li>全量数据同步完成后，再开始同步增量的变更</li>
+<li>近似完成后，锁写（等存量写入完成后，获得锁，此时新的写阻塞），给数据完全同步创建时间抽空，等待存量写事务提交 + 彻底完成同步</li>
+<li>修改 config server 中的 chunk 信息，期间锁读，防止新的读请求路由到老 shard 导致读到老数据。在完成 config server 修改后，确认更新成功（或者更新失败）。在提交异常时，会通过额外的 majority 写获取 optime ，然后再读取相关信息已确认更新成功</li>
+<li>此时新 shard 开始承接这个 chunk 的读写流量</li>
+<li>当老 shard 上包含这个 chunk 的读请求都执行完毕后，老 chunk 就可以删除了</li>
+</ul>
+<h4 id="热点-chunk-的问题"><a href="#热点-chunk-的问题" class="headerlink" title="热点 chunk 的问题"></a>热点 chunk 的问题</h4><p>由于 chunk 是按照分片键来计算的，假如分片键设置不适配具体的业务场景，可能会导致有热点 chunk ，进而产生热点分片，比如基于用户 id 来作为分片键，但是某个用户的数据量特别大或者请求量特别大，这些数据或请求都会落在一个 chunk 上。<br>假如一个表使用普通索引作为分片键，那么默认只会建一个 chunk 到主 shard 上，因为空表缺少实际的分布依据，mongo 不做主动切分。但是使用 hash 索引时，由于 hash 空间有限，mongo 会基于当前 shard 的现状，在每一个 shard 都初始化 chunk 区间，这样的好处是当表开始承接读写流量时，一开始所有的 shard 都可以参与进来（不过不能保证是均匀的），而不是后续再进行 chunk 分片和搬迁。</p>
+<h3 id="一致性哈希和虚拟桶"><a href="#一致性哈希和虚拟桶" class="headerlink" title="一致性哈希和虚拟桶"></a>一致性哈希和虚拟桶</h3><p>核心需要解决的问题场景是，分布式系统中，在进行分片扩容后，如何搬迁最少的存量数据至新的分片中，以保证整体数据的均匀。我们需要按照数据管理的粒度来进行分类，并基于对应的粒度给出方案。虚拟桶和一致性哈希就是针对单条数据粒度的场景所给出的方案。这些方案的核心是解决帮少量的数据以达到均衡的效果，不涉及如何维持搬迁前后数据内容的一致性。</p>
+<p>如果是按照单条数据粒度来进行管理的话，那么一般会基于 <code>hash(key) % shard 数量</code> 来计算目标分片。假如 shard 数据有变更的话，那么就会导致大部分存量数据的计算结果有变化，那么就会产生大量的数据迁移。为此，有两种方案可以缓解这个问题。</p>
+<p>第一个方案是使用虚拟桶，也即新增一个中间层映射，<code>key -&gt; 虚拟桶 -&gt; 目标分片</code> ，这个虚拟桶的数量可以非常多，然后每一个分片关联一批虚拟桶。当新增分片时，只需要将存量的每个分片的一少部分虚拟桶匀给新增分片即可，也即只用迁移少量的数据即可。</p>
+<p>另一个方案是使用一致性哈希，也即将哈希的区间视作为一个环 <code>A -&gt; B -&gt; C -&gt; A</code> ，数据在进行哈希后，落到的下一个分片就是目标分片，也即假如落到了 A 和 B 之间，那么就存 B 上。此时如果新增了分片，那么只需要加入到这个环中即可，也只需要迁移少量的数据。更优的方案为将环的切分粒度变细，一个分片对应环上的多个点，那么新增分片时，也只用迁移一批小的区间即可。</p>
+
+      
+    </div>
+    <footer class="article-footer">
+      <a data-url="http://blog.schwarzeni.com/2026/12/13/一些关于副本和分片知识的学习/" data-id="cmxltorp000ddg7svss7en750" class="article-share-link">Share</a>
+      
+      
+  <ul class="article-tag-list"><li class="article-tag-list-item"><a class="article-tag-list-link" href="/tags/分布式/">分布式</a></li></ul>
+
+    </footer>
+  </div>
+  
+    
+<nav id="article-nav">
+  
+  
+    <a href="/2026/12/13/Kafka-Consumer-订阅点-offset-异常回退问题排查及修复/" id="article-nav-older" class="article-nav-link-wrap">
+      <strong class="article-nav-caption">Older</strong>
+      <div class="article-nav-title">Kafka Consumer 订阅点 offset 异常回退问题排查及修复</div>
+    </a>
+  
+</nav>
+
+  
+  
+    
+    <script src="/third-party/gittalk/gittalk.min.js"></script>
+    <script src="/third-party/gittalk/md5.min.js"></script>
+    <div id="gitalk-container"></div>
+    <script>
+    var gitalk = new Gitalk({
+      clientID: '18bc624fc12c1f06fdd3',
+      clientSecret: '3f7d7806ef813726f3f930b554f3ed5a12af9a25',
+      repo: 'schwarzeni.comment.github.io',
+      owner: 'schwarzeni',
+      admin: ['schwarzeni'],
+      id: md5(location.pathname),      // Ensure uniqueness and length less than 50
+      distractionFreeMode: false  // Facebook-like distraction free mode
+    })
+
+    gitalk.render('gitalk-container')
+    </script>
+    
+</article>
+
+
+</section>
+        
+          <aside id="sidebar">
+  
+    <div class="widget-wrap">
+  <h3 class="widget-title"></h3>
+  <div class="widget">
+    <h1 class="blog-title">Schwarzeni&#39;s blog</h1>
+    <h2 class="blog-subtitle">Welcome to my secret garden</h2>
+    <ul class="blog-link">
+     
+          <a href="/" title="Home">
+            <li>主页</li>
+          </a>
+        
+          <a href="/archives" title="Archives">
+            <li>归档</li>
+          </a>
+        
+          <a href="/categories" title="Categories">
+            <li>分类</li>
+          </a>
+        
+          <a href="/tags" title="Tags">
+            <li>标签</li>
+          </a>
+        
+          <a href="/plans" title="足迹">
+            <li>足迹</li>
+          </a>
+        
+          <a href="/about" title="About">
+            <li>关于</li>
+          </a>
+        
+          <a href="/works/leetcode-binarytree-edit/" title="LC 二叉树">
+            <li>LC 二叉树</li>
+          </a>
+        
+    </ul>
+  </div>
+</div>
+
+  
+    <div class="widget-wrap">
+  <h3 class="widget-title"></h3>
+  <div class="widget">
+    <img class="avatar" src="/images/avatar.png">
+    <h2 class="author">Schwarzeni</h2>
+    <h3 class="description"></h3>
+    <div class="count-box">
+      <a href="/archives"><div><strong>232</strong><br>文章</div></a>
+      <a href="/categories"><div><strong>7</strong><br>分类</div></a>
+      <a href="/tags"><div><strong>77</strong><br>标签</div></a>
+    </div>
+
+
+
+    <div class="social-link">
+      
+        <a class="hvr-bounce-in" href="http://github.com/schwarzeni" target="_blank" title="Github">
+          Github
+        </a>
+      
+        <a class="hvr-bounce-in" href="https://space.bilibili.com/21884414" target="_blank" title="Bilibili">
+          Bilibili
+        </a>
+      
+        <a class="hvr-bounce-in" href="https://music.163.com/#/user/home?id=259848766" target="_blank" title="网易云音乐">
+          网易云音乐
+        </a>
+      
+        <a class="hvr-bounce-in" href="https://bangumi.tv/user/547268" target="_blank" title="Bangumi">
+          Bangumi
+        </a>
+      
+    </div>
+
+    <div class="friend-link">
+      <h2>友情链接</h2>
+      
+        <a class="hvr-bounce-in" href="https://blog.csdn.net/nzyalj" target="_blank" title="旧博客">
+          旧博客
+        </a>
+      
+        <a class="hvr-bounce-in" href="https://qwqaq.com/" target="_blank" title="QWQAQ">
+          QWQAQ
+        </a>
+      
+        <a class="hvr-bounce-in" href="https://geektutu.com/" target="_blank" title="极客兔兔">
+          极客兔兔
+        </a>
+      
+        <a class="hvr-bounce-in" href="https://hj24.life/" target="_blank" title="hj24">
+          hj24
+        </a>
+      
+    </div>
+  </div>
+</div>
+
+  
+</aside>
+
+        
+      </div>
+      
+    </div>
+    
+
+<script src="/third-party/wow/jquery.min.js"></script>
+<script src="/third-party/wow/wow.min.js"></script>
+<script>
+new WOW().init();
+</script>
+<!-- 修改浮动小按钮 -->
+<script src="/third-party/powerful-sidebar-util/lib/axios.min.js"></script>
+<script src="/third-party/powerful-sidebar-util/powerful-sidebar-util.js"></script>
+
+
+  <link rel="stylesheet" href="/plugin/fancybox/jquery.fancybox.css">
+  <script src="/plugin/fancybox/jquery.fancybox.pack.js"></script>
+
+
+
+  <link rel="stylesheet" href="/plugin/galmenu/GalMenu.css">
+  <script src="/plugin/galmenu/GalMenu.js"></script>
+  <div class="GalMenu GalDropDown">
+      <div class="circle" id="gal">
+        <div class="ring">
+          
+            <a href="/" title="" class="menuItem">首页</a>
+          
+            <a href="/tags" title="" class="menuItem">标签</a>
+          
+            <a href="/categories" title="" class="menuItem">分类</a>
+          
+            <a href="/archives" title="" class="menuItem">归档</a>
+          
+            <a href="/about" title="" class="menuItem">关于</a>
+          
+        </div>
+        
+          <audio id="audio" src="#"></audio>
+        
+      </div> 
+</div>
+<div id="overlay" style="opacity: 1; cursor: pointer;"></div>
+  <script type="text/javascript">var items = document.querySelectorAll('.menuItem');
+    for (var i = 0,
+    l = items.length; i < l; i++) {
+      items[i].style.left = (50 - 35 * Math.cos( - 0.5 * Math.PI - 2 * (1 / l) * i * Math.PI)).toFixed(4) + "%";
+      items[i].style.top = (50 + 35 * Math.sin( - 0.5 * Math.PI - 2 * (1 / l) * i * Math.PI)).toFixed(4) + "%"
+    }</script>
+<script type="text/javascript">
+  $(document).ready(function() {
+    $('body').GalMenu({
+      'menu': 'GalDropDown'
+    })
+  });
+</script>
+
+  <!-- <section class="hidden-xs"> 
+  <ul class="cb-slideshow"> 
+    <li><span>我</span></li> 
+    <li><span>永</span></li> 
+    <li><span>远</span></li> 
+    <li><span>喜</span></li> 
+    <li><span>欢</span></li> 
+    <li><span>02</span></li> 
+  </ul>
+</section> -->
+
+<script src="/js/script.js"></script>
+
+
+<!-- Global site tag (gtag.js) - Google Analytics -->
+<script async src="https://www.googletagmanager.com/gtag/js?id=UA-155992609-1"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+
+  gtag('config', 'UA-155992609-1');
+</script>
+
+
+<script type="text/x-mathjax-config">
+  MathJax.Hub.Config({
+    tex2jax: {
+      inlineMath: [ ['$','$'], ["\\(","\\)"] ],
+      processEscapes: true
+    }
+  });
+</script>
+
+<script src='https://cdnjs.cloudflare.com/ajax/libs/mathjax/2.7.5/latest.js?config=TeX-MML-AM_CHTML' async></script>
+
+
+  </div>
+	<script>
+	/*
+		var host = "localhost:4000"
+		var mainPageUrl = "http://" + host +"/blog";
+		var $folder = document.getElementById('main_folder');
+		var $main = document.getElementById('wrap');
+		var $container = document.getElementById('container');
+		if ( document.referrer.includes(host) || !(window.location.href === mainPageUrl || window.location.href === mainPageUrl + "/")) {
+			$folder.style.display = "none";	
+		} else {
+			$main.style.display = "none";
+		}
+		$container.style = "";
+		document.getElementById('go_to_main_page').onclick = function() {
+			$folder.style.display = "none";	
+			$main.style = "";
+		}
+*/
+	</script>
+</body>
+</html>

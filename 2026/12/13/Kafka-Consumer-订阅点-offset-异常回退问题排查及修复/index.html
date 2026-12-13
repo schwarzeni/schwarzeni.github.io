@@ -13,7 +13,7 @@
 <meta property="og:site_name" content="Schwarzeni&#39;s blog">
 <meta property="og:description" content="修复了一个历史悠久且不稳定复现的问题 …">
 <meta property="og:locale" content="default">
-<meta property="og:updated_time" content="2026-12-13T12:12:52.211Z">
+<meta property="og:updated_time" content="2026-12-13T12:13:04.478Z">
 <meta name="twitter:card" content="summary">
 <meta name="twitter:title" content="Kafka Consumer 订阅点 offset 异常回退问题排查及修复">
 <meta name="twitter:description" content="修复了一个历史悠久且不稳定复现的问题 …">
@@ -61,7 +61,7 @@
     <h2 class="author">Schwarzeni</h2>
     <h3 class="description"></h3>
     <div class="count-box">
-      <a href="/archives"><div><strong>231</strong><br>文章</div></a>
+      <a href="/archives"><div><strong>232</strong><br>文章</div></a>
       <a href="/categories"><div><strong>7</strong><br>分类</div></a>
       <a href="/tags"><div><strong>77</strong><br>标签</div></a>
     </div>
@@ -145,19 +145,14 @@
 </li>
 <li><p>1 分配给了 Consumer A ，消费到了 offset 10</p>
 </li>
-<li><p>2 分配给了 Consumer B ，消费到了 offset 11</p>
-</li>
-<li><p>3 分配给了 Consumer B ，消费到了 offset 6</p>
-</li>
+<li>2 分配给了 Consumer B ，消费到了 offset 11</li>
+<li>3 分配给了 Consumer B ，消费到了 offset 6</li>
 </ul>
 <p>对于一个 Consumer，一般的数据处理流程为：</p>
 <ul>
-<li><p>从 Kafka 拉取数据</p>
-</li>
-<li><p>内部处理数据</p>
-</li>
-<li><p>向 Kafka 提交数据的 offset</p>
-</li>
+<li>从 Kafka 拉取数据</li>
+<li>内部处理数据</li>
+<li>向 Kafka 提交数据的 offset</li>
 </ul>
 <h2 id="订阅点-offset-回退的问题"><a href="#订阅点-offset-回退的问题" class="headerlink" title="订阅点 offset 回退的问题"></a>订阅点 offset 回退的问题</h2><p>这个问题其实由来已久，从我 2022 年入职的时候就一直存在，不过都是偶发的，现象为一个 Consumer Group 消费 Topic 某些 Partition 的进度 offset 突然回退到了一个非常老的点，比如说一个 Partition 原先已经消费到了 600000 了，但是突然回退到了 300000。如果 Consumer 的处理数据的性能非常强，那么这个堆积很快就会被消化掉，但是如果 Consumer 处理数据的速度并不是那么快，那么这就会严重影响新数据处理的时效性，此时就需要人工介入，校准订阅 offset 的值。</p>
 <p>此前针对这个问题的处理基本都是事后止损，主要有两种方案。第一种是在业务侧额外维护一份消费进度 offset，当出现 offset 回退时，基于这份记录跳过历史数据，大概的逻辑如下：</p>
@@ -193,7 +188,7 @@
       
     </div>
     <footer class="article-footer">
-      <a data-url="http://blog.schwarzeni.com/2026/12/13/Kafka-Consumer-订阅点-offset-异常回退问题排查及修复/" data-id="cmxlt152l002i1csvs98zwmoa" class="article-share-link">Share</a>
+      <a data-url="http://blog.schwarzeni.com/2026/12/13/Kafka-Consumer-订阅点-offset-异常回退问题排查及修复/" data-id="cmxltorhv002og7svwrtir0rg" class="article-share-link">Share</a>
       
       
   <ul class="article-tag-list"><li class="article-tag-list-item"><a class="article-tag-list-link" href="/tags/kafka/">kafka</a></li></ul>
@@ -203,6 +198,15 @@
   
     
 <nav id="article-nav">
+  
+    <a href="/2026/12/13/一些关于副本和分片知识的学习/" id="article-nav-newer" class="article-nav-link-wrap">
+      <strong class="article-nav-caption">Newer</strong>
+      <div class="article-nav-title">
+        
+          一些关于复制和分片知识的学习
+        
+      </div>
+    </a>
   
   
     <a href="/2026/12/06/pi-agent-环境配置/" id="article-nav-older" class="article-nav-link-wrap">
@@ -286,7 +290,7 @@
     <h2 class="author">Schwarzeni</h2>
     <h3 class="description"></h3>
     <div class="count-box">
-      <a href="/archives"><div><strong>231</strong><br>文章</div></a>
+      <a href="/archives"><div><strong>232</strong><br>文章</div></a>
       <a href="/categories"><div><strong>7</strong><br>分类</div></a>
       <a href="/tags"><div><strong>77</strong><br>标签</div></a>
     </div>
