@@ -13,7 +13,7 @@
 <meta property="og:site_name" content="Schwarzeni&#39;s blog">
 <meta property="og:description" content="修复了一个历史悠久且不稳定复现的问题 …">
 <meta property="og:locale" content="default">
-<meta property="og:updated_time" content="2026-12-13T12:13:04.478Z">
+<meta property="og:updated_time" content="2026-12-13T12:35:34.909Z">
 <meta name="twitter:card" content="summary">
 <meta name="twitter:title" content="Kafka Consumer 订阅点 offset 异常回退问题排查及修复">
 <meta name="twitter:description" content="修复了一个历史悠久且不稳定复现的问题 …">
@@ -137,14 +137,11 @@
       
         <p>修复了一个历史悠久且不稳定复现的问题 …</p>
 <a id="more"></a>
-<p><em>初稿纯手写，AI 仅参与局部笔误和表达的校准 ~</em></p>
 <h2 id="Kafka-的数据消费模式"><a href="#Kafka-的数据消费模式" class="headerlink" title="Kafka 的数据消费模式"></a>Kafka 的数据消费模式</h2><p>先讲一下相关的背景知识。当消费者从消息队列中消费数据时，需要记录消费进度，这样在切换消费者后，新的消费者就可以从已记录的位置继续消费。</p>
 <p>在消费 Kafka 数据时，Consumer 通过指定相同的 Group ID 加入同一个 Consumer Group，并订阅相应的 Topic。组内成员发生变化时，会触发 rebalance，重新分配各个 Partition 的消费任务。在完成 rebalance 后，Consumer Group 中的各个 Consumer 按照分配结果消费对应的 Partition 数据，并向 Kafka 提交消费进度。一个 Consumer Group 的分区分配与消费进度可以示意如下：</p>
 <ul>
-<li><p>需要消费 Topic A 的 Partition 1/2/3</p>
-</li>
-<li><p>1 分配给了 Consumer A ，消费到了 offset 10</p>
-</li>
+<li>需要消费 Topic A 的 Partition 1/2/3</li>
+<li>1 分配给了 Consumer A ，消费到了 offset 10</li>
 <li>2 分配给了 Consumer B ，消费到了 offset 11</li>
 <li>3 分配给了 Consumer B ，消费到了 offset 6</li>
 </ul>
@@ -163,7 +160,7 @@
 <h2 id="问题产生原因分析"><a href="#问题产生原因分析" class="headerlink" title="问题产生原因分析"></a>问题产生原因分析</h2><p>我曾经就这个问题问过同事，得到的解释是：消费者线程卡死，导致某些历史数据对应的 offset 一直未提交，然后在后续某个时刻，将这个特别旧的 offset 提交上去了。但仔细想一下，这个解释并不充分。当前 app 处理的流式数据基本不会中断，假如真的异常提交了一个非常老的订阅点，只要 Consumer Group 没有发生 rebalance（重新分配 Partition -&gt; Consumer），后续新数据处理完毕后提交的 offset 就应当覆盖这个旧值，而不应出现回退后迟迟不恢复的情况。</p>
 <p>如果要用这个猜测解释持续回退，就需要旧 offset 提交后恰好发生 rebalance，使后续的新 offset 来不及覆盖旧值。这种巧合或许可以解释此前的偶发问题，却很难解释如今频繁出现的回退：importer app 每十次上线就有一两次出现回退。因此，我认为这个解释不足以说明当前的现象。</p>
 <p>当前 importer app 消费一个 Partition 的数据流程如下。这里有一个业务场景需要特别关注，<strong><code>process</code> 流程通常比较耗时，数据会流经多个队列，处理过程中还会执行同步高延时 RPC 请求，因此整体处理延时较高</strong>。</p>
-<figure class="highlight plain"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br></pre></td><td class="code"><pre><span class="line">[ consumer 线程拉取数据] --&gt; [内存 queue] --&gt; [process 线程1] --&gt; [提交本地 offset] --&gt; [独立线程定时提交至 Kafka]</span><br><span class="line">									   --&gt; [process 线程2] --&gt; [提交本地 offset]</span><br><span class="line">									   --&gt; [process 线程3] --&gt; [提交本地 offset]</span><br><span class="line">									   --&gt; ...</span><br></pre></td></tr></table></figure>
+<figure class="highlight plain"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br></pre></td><td class="code"><pre><span class="line">[consumer 线程拉取数据] --&gt; [内存 queue] --&gt; [process 线程1] --&gt; [提交本地 offset] --&gt; [独立线程定时提交至 Kafka]</span><br><span class="line">                                       --&gt; [process 线程2] --&gt; [提交本地 offset]</span><br><span class="line">                                       --&gt; [process 线程3] --&gt; [提交本地 offset]</span><br><span class="line">                                       --&gt; ...</span><br></pre></td></tr></table></figure>
 <p><code>提交本地 offset</code> 是 C++ Kafka 库 librdkafka 提供的能力，因为假如每处理一条数据就立刻请求 Kafka 进行更新的话，网络通讯成本较高，且没有必要，所以 librdkafka 框架支持客户端先将 offset 提交至本地内存中，然后由它的内部线程定时将这个 offset 值提交至 Kafka 。</p>
 <p>在业务框架中，Consumer 从 Kafka 拉取数据后，会使用智能指针管理消息对象，并将提交本地 offset 的逻辑放在自定义删除器中，在消息对象释放时执行，类似于如下的形式：</p>
 <figure class="highlight c++"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br></pre></td><td class="code"><pre><span class="line"><span class="built_in">std</span>::<span class="built_in">shared_ptr</span>&lt;RdKafka::Message&gt; KafkaConsumer::consume() &#123;</span><br><span class="line">	<span class="built_in">std</span>::<span class="built_in">shared_ptr</span>&lt;RdKafka::Message&gt; msg(_consumer-&gt;consume(), [&amp;](RdKafka::Message* msg) &#123;</span><br><span class="line">		<span class="keyword">if</span> (msg) &#123;</span><br><span class="line">			offset_store(msg-&gt;partition(), msg-&gt;offset());</span><br><span class="line">		&#125;</span><br><span class="line">	&#125;);</span><br><span class="line">	<span class="comment">// ....</span></span><br><span class="line">	<span class="keyword">return</span> msg;</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
@@ -188,7 +185,7 @@
       
     </div>
     <footer class="article-footer">
-      <a data-url="http://blog.schwarzeni.com/2026/12/13/Kafka-Consumer-订阅点-offset-异常回退问题排查及修复/" data-id="cmxltorhv002og7svwrtir0rg" class="article-share-link">Share</a>
+      <a data-url="http://blog.schwarzeni.com/2026/12/13/Kafka-Consumer-订阅点-offset-异常回退问题排查及修复/" data-id="cmxltuvl7002wq3svt444jnjd" class="article-share-link">Share</a>
       
       
   <ul class="article-tag-list"><li class="article-tag-list-item"><a class="article-tag-list-link" href="/tags/kafka/">kafka</a></li></ul>
